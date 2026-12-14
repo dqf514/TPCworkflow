@@ -1168,8 +1168,12 @@ def batch_complete_tasks():
             )
             succeeded.append(task_id)
         except ValueError as exc:
+            # 必须回滚：complete_task 半途抛错时 session 里留着脏改动，
+            # 不回滚会被下一条任务的 commit 一起提交（失败任务被部分写入）。
+            db.session.rollback()
             failed.append({'task_id': task_id, 'reason': str(exc)})
         except Exception as exc:
+            db.session.rollback()
             failed.append({'task_id': task_id, 'reason': str(exc)})
 
     if not succeeded and failed:
@@ -1207,6 +1211,9 @@ def complete_task(task_id):
         return fail('任务不存在', status=404)
     data = request.get_json(silent=True) or {}
     action = (data.get('action') or 'approve').strip()
+    # 白名单：非法 action 会同时写脏 task.status 与 inst.status
+    if action not in ('approve', 'reject', 'transfer', 'add_sign'):
+        return fail('无效的审批操作')
     form_update = data.get('form')
     if form_update and isinstance(form_update, dict) and action == 'approve':
         definition = task.instance.definition
@@ -1428,13 +1435,17 @@ def _instance_flow_progress(inst: WorkflowInstance) -> dict:
 
     done = set()
     for row in InstanceTimeline.query.filter_by(instance_id=inst.id).all():
+        # 引擎实际写入的 action 是 submit/cancel（提交与撤回），
+        # 这里同时兼容历史命名，避免开始/撤回节点在进度里永远不显示完成。
         if row.node_id and row.action in (
             'start',
+            'submit',
             'approve',
             'complete',
             'auto_approve',
             'reject',
             'withdraw',
+            'cancel',
         ):
             done.add(row.node_id)
     for t in inst.tasks.filter(TaskInstance.status.in_(['approved', 'completed', 'rejected'])).all():

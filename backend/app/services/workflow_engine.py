@@ -65,7 +65,8 @@ class WorkflowEngine:
         if not start_node:
             raise ValueError('流程图缺少开始节点')
 
-        vars_payload = variables or {}
+        # 拷贝一份：避免就地改写调用方传入的 variables（org 上下文会被 update 污染）
+        vars_payload = dict(variables or {})
         vars_payload.setdefault('org', {})
         vars_payload['org'].update({
             'company_id': company_id,
@@ -117,6 +118,10 @@ class WorkflowEngine:
             raise ValueError('任务已处理')
         if task.assignee_id != actor_id:
             raise ValueError('无权处理该任务')
+        # 白名单校验：否则任意字符串会同时写进 task.status 和 inst.status，
+        # 把实例变成带垃圾状态的「已结束」数据。
+        if action not in ('approve', 'reject', 'transfer', 'add_sign'):
+            raise ValueError('无效的审批操作')
 
         inst = task.instance
         # 实例已结束（被驳回 / 已撤回 / 已通过）时不允许再处理遗留待办
@@ -214,6 +219,17 @@ class WorkflowEngine:
                 raise ValueError('该流程未开启转交')
             if task_meta.get('add_sign_hold'):
                 raise ValueError('前加签等待中，不可转交')
+            # 先校验再改状态，避免半途抛错留下脏 session
+            new_uid = (action_meta or {}).get('target_user_id')
+            if not new_uid:
+                raise ValueError('请选择转交对象')
+            try:
+                new_uid = int(new_uid)
+            except (TypeError, ValueError):
+                raise ValueError('转交对象无效')
+            tu = User.query.get(new_uid)
+            if not tu or not tu.is_active:
+                raise ValueError('转交对象不存在或已停用')
 
         task.status = (
             'approved'
@@ -239,22 +255,31 @@ class WorkflowEngine:
         notify_ids: list[int] = []
 
         if action == 'transfer':
-            new_uid = (action_meta or {}).get('target_user_id')
-            if not new_uid:
-                raise ValueError('请选择转交对象')
+            # 依次审批节点转交：必须把排队信息带给新任务，
+            # 否则接替人同意后 _spawn_next_sequential_task 找不到队列，
+            # 后续审批人会被整体跳过。
+            # 注意：必须用方法开头解析的 task_meta —— 此处 task.action_meta
+            # 已被本次提交的 meta_in 覆盖，重新解析会丢失 sequential_queue。
+            transfer_meta: dict = {}
+            if task_meta.get('sequential_queue'):
+                transfer_meta['sequential_queue'] = task_meta['sequential_queue']
+                transfer_meta['sequential_index'] = task_meta.get('sequential_index', 0)
             db.session.add(
                 TaskInstance(
                     instance_id=inst.id,
                     node_id=task.node_id,
                     node_type=task.node_type,
-                    assignee_id=int(new_uid),
+                    assignee_id=new_uid,
                     status='pending',
+                    action_meta=(
+                        json.dumps(transfer_meta, ensure_ascii=False) if transfer_meta else None
+                    ),
                 ),
             )
             db.session.flush()
             new_task = inst.tasks.filter_by(
                 node_id=task.node_id,
-                assignee_id=int(new_uid),
+                assignee_id=new_uid,
                 status='pending',
             ).order_by(TaskInstance.id.desc()).first()
             new_task_id = new_task.id if new_task else None
@@ -301,7 +326,11 @@ class WorkflowEngine:
         comment: str | None,
         action_meta: dict,
     ) -> None:
-        if action in ('approve', 'reject') and settings.get('require_comment'):
+        if action == 'approve' and settings.get('require_comment'):
+            if not (comment or '').strip():
+                raise ValueError('请填写审批意见')
+        # 驳回意见是独立开关（前端设置面板有单独勾选项），此前从未被读取
+        if action == 'reject' and settings.get('require_comment_on_reject', True):
             if not (comment or '').strip():
                 raise ValueError('请填写审批意见')
         if action == 'approve' and settings.get('require_handwritten_sign'):
@@ -392,7 +421,7 @@ class WorkflowEngine:
             notify_instance_result_if_finished(current_app._get_current_object(), inst)
             return inst
 
-        if not all_add_sign_siblings_done(parent_id, mode):
+        if not all_add_sign_siblings_done(parent_id, mode, inst.id):
             db.session.commit()
             return inst
 
@@ -460,9 +489,11 @@ class WorkflowEngine:
         if not next_ids:
             next_ids = (node or {}).get('next') or []
         if not next_ids:
-            inst.status = 'approved'
-            inst.finished_at = datetime.now()
-            inst.current_node_ids = json.dumps([])
+            # 同 end 节点：并行分支未全部结束时不能提前判定通过
+            if not inst.tasks.filter_by(status='pending').first():
+                inst.status = 'approved'
+                inst.finished_at = datetime.now()
+                inst.current_node_ids = json.dumps([])
         else:
             notify_ids.extend(self._advance(inst, graph, next_ids, definition))
         return notify_ids
@@ -507,7 +538,11 @@ class WorkflowEngine:
                 # 老实例没有记录人数，退回按解析器估算（保持旧行为）
                 resolver = AssigneeResolver(inst)
                 needed = len(resolver.resolve(node.get('config') or {}))
-            return approved >= needed and needed > 0
+            if needed <= 0:
+                # 解析不到任何审批人时不能判定「凑齐人数」，否则实例永久卡死；
+                # 已有通过记录即放行（与旧版「无记录退回估算」的宽容口径一致）。
+                return approved > 0
+            return approved >= needed
         return True
 
     def _advance(
@@ -532,18 +567,24 @@ class WorkflowEngine:
             ntype = node.get('type')
 
             if ntype == 'end':
-                inst.status = 'approved'
-                inst.finished_at = datetime.now()
-                inst.current_node_ids = json.dumps([])
+                # 并行分支场景：本分支走到 end 时其他分支可能仍有待办（甚至
+                # 尚未创建任务），不能直接判定整个实例通过；等所有分支都
+                # 结束（无待办）后再收尾，否则并行流程会被第一个分支提前终结。
+                if not inst.tasks.filter_by(status='pending').first():
+                    inst.status = 'approved'
+                    inst.finished_at = datetime.now()
+                    inst.current_node_ids = json.dumps([])
                 return notify_ids
 
             if ntype == 'condition':
                 targets = resolve_next_node_ids(graph, nid, variables)
                 if not targets:
-                    # 无命中分支且无默认出口：视为审批完成，避免卡在「条件分支」
-                    inst.status = 'approved'
-                    inst.finished_at = datetime.now()
-                    inst.current_node_ids = json.dumps([])
+                    # 无命中分支且无默认出口：视为审批完成，避免卡在「条件分支」。
+                    # 并行分支仍有待办时不能提前判定整个实例通过。
+                    if not inst.tasks.filter_by(status='pending').first():
+                        inst.status = 'approved'
+                        inst.finished_at = datetime.now()
+                        inst.current_node_ids = json.dumps([])
                     return notify_ids
                 notify_ids.extend(self._advance(inst, graph, targets, definition))
                 if inst.status == 'running' and not inst.tasks.filter_by(status='pending').first():
@@ -718,6 +759,15 @@ class WorkflowEngine:
                 continue
             next_idx = idx + 1
             if next_idx < len(queue):
+                # 与 _spawn_next_sequential_task 一致：队列中下一位已有待办时
+                # 不再重复建任务，否则同一人会在同节点出现两条待办。
+                exists = inst.tasks.filter_by(
+                    node_id=task.node_id,
+                    assignee_id=queue[next_idx],
+                    status='pending',
+                ).count()
+                if exists:
+                    continue
                 db.session.add(
                     TaskInstance(
                         instance_id=inst.id,

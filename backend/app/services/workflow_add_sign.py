@@ -105,8 +105,12 @@ def create_add_sign_tasks(
     return created
 
 
-def all_add_sign_siblings_done(parent_task_id: int, mode: str) -> bool:
-    for t in TaskInstance.query.filter_by(status='pending').all():
+def all_add_sign_siblings_done(parent_task_id: int, mode: str, instance_id: int | None = None) -> bool:
+    # 限定在本实例内查找，避免扫描全库所有实例的待办（加签完成是高频路径）
+    q = TaskInstance.query.filter_by(status='pending')
+    if instance_id:
+        q = q.filter_by(instance_id=instance_id)
+    for t in q.all():
         meta = parse_task_meta(t)
         if (
             is_add_sign_task(meta)
@@ -115,19 +119,6 @@ def all_add_sign_siblings_done(parent_task_id: int, mode: str) -> bool:
         ):
             return False
     return True
-
-
-def pending_add_sign_child_ids(parent_task_id: int, mode: str) -> list[int]:
-    ids: list[int] = []
-    for t in TaskInstance.query.filter_by(status='pending').all():
-        meta = parse_task_meta(t)
-        if (
-            is_add_sign_task(meta)
-            and meta.get('parent_task_id') == parent_task_id
-            and meta.get('add_sign_mode') == mode
-        ):
-            ids.append(t.id)
-    return ids
 
 
 def release_parent_after_before_sign(parent: TaskInstance) -> None:

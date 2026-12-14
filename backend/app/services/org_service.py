@@ -235,7 +235,10 @@ def dept_manager_chain(company_id: int, dept_id: int | None) -> list[int]:
     seen: set[int] = set()
     chain: list[int] = []
     current = dept_id
-    while current:
+    seen_depts: set[int] = set()
+    # seen_depts 防部门 parent_id 成环时死循环（与 get_department_root_id 同口径）
+    while current and current not in seen_depts:
+        seen_depts.add(current)
         for uid in get_manager_user_ids(company_id, current):
             if uid not in seen:
                 seen.add(uid)

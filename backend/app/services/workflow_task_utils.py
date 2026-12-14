@@ -18,9 +18,14 @@ def system_admin_user_ids() -> list[int]:
 
 def filter_active_assignees(user_ids: list[int]) -> tuple[list[int], list[int]]:
     """返回 (在职用户, 已离职用户)。"""
+    ids = list(dict.fromkeys(int(x) for x in user_ids if x is not None))
+    if not ids:
+        return [], []
+    rows = User.query.filter(User.id.in_(ids)).all()
+    by_id = {u.id: u for u in rows}
     active, resigned = [], []
-    for uid in user_ids:
-        u = User.query.get(uid)
+    for uid in ids:
+        u = by_id.get(uid)
         if u and u.is_active:
             active.append(uid)
         elif u:
@@ -46,6 +51,8 @@ def resolve_assignees_for_node(
     prefix = 'approver' if node_type == 'approver' else 'handler'
     dept_mgr_node = is_dept_manager_assignee_config(config)
 
+    # 离职审批人的接替者：只「补位」，不能把其余在职审批人整个替换掉。
+    replacement_id: int | None = None
     if resigned:
         action = settings.get(f'{prefix}_resigned_action', 'auto_transfer')
         if action == 'auto_transfer':
@@ -53,11 +60,14 @@ def resolve_assignees_for_node(
             if tid:
                 tu = User.query.get(int(tid))
                 if tu and tu.is_active:
-                    return [int(tid)], False, None
-        if action == 'admin_handover':
+                    replacement_id = int(tid)
+        elif action == 'admin_handover':
             admins = system_admin_user_ids()
             if admins:
-                return admins[:1], False, None
+                replacement_id = admins[0]
+
+    if replacement_id is not None and replacement_id not in active:
+        active = active + [replacement_id]
 
     if active:
         if dept_mgr_node:
