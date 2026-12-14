@@ -41,11 +41,13 @@
           >
             <div class="apply-org-item apply-org-item--company">
               <a-form-item v-if="showCompanyPicker" field="companyId" :label="t('apply.company_label')" required>
+                <!-- 受控绑定：切换入口统一走 onCompanySelectChange，表单已脏时先确认再切换 -->
                 <a-select
-                  v-model="companyId"
+                  :model-value="companyId"
                   :options="userCompanyOpts"
                   :placeholder="t('apply.company_placeholder')"
                   allow-search
+                  @change="onCompanySelectChange"
                 />
               </a-form-item>
               <a-form-item
@@ -148,7 +150,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Message } from '@arco-design/web-vue'
+import { Message, Modal } from '@arco-design/web-vue'
 import { IconLeft } from '@arco-design/web-vue/es/icon'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type ApiResponse } from '@/api/client'
@@ -270,7 +272,7 @@ const userCompanyOpts = computed(() => {
   const map = new Map<number, string>()
   for (const m of auth.user?.memberships || []) {
     if (!map.has(m.company_id)) {
-      map.set(m.company_id, m.company_name || `公司 #${m.company_id}`)
+      map.set(m.company_id, m.company_name || t('apply.company_fallback', { id: m.company_id }))
     }
   }
   return [...map.entries()].map(([value, label]) => ({ value, label }))
@@ -434,6 +436,29 @@ async function applyCompanyChange(cid: number, keepSelection = false) {
   syncingOrg.value = false
 }
 
+/**
+ * 公司切换入口（受控绑定）：
+ * 切换公司会清空部门并重载组织/联动数据，多主体用户若已填写内容，
+ * 静默切换会造成数据丢失且无感知。表单已脏时先弹确认框，干净则直接切换。
+ */
+function onCompanySelectChange(val: unknown) {
+  const cid = Number(val)
+  if (!cid || cid === companyId.value) return
+  if (isApplyDirty()) {
+    Modal.confirm({
+      title: t('apply.company_switch_title'),
+      content: t('apply.company_switch_confirm'),
+      okText: t('apply.company_switch_ok'),
+      cancelText: t('common.cancel'),
+      onOk: () => {
+        companyId.value = cid
+      },
+    })
+    return
+  }
+  companyId.value = cid
+}
+
 async function loadForm(defId: number, titleFallback: string) {
   const res = await api.get<
     ApiResponse<{ form_schema: FormSchema; name?: string; process_graph?: ProcessGraph }>
@@ -488,7 +513,7 @@ async function loadResubmitContext(instanceRef: string) {
   const res = await api.get<ApiResponse<ResubmitContext>>(
     `/workflow/instances/${instanceRef}/resubmit`,
   )
-  if (!res.data.ok) throw new Error(res.data.message || '无法加载原申请')
+  if (!res.data.ok) throw new Error(res.data.message || t('apply.resubmit_load_failed'))
   const ctx = res.data.data
   resubmitFromId.value = ctx.source_instance_id
   workflowDefId.value = ctx.definition_id
@@ -548,6 +573,8 @@ async function saveDraft(silent = false): Promise<boolean> {
         if (!silent) Message.success(res.data.message || t('apply.draft_saved'))
         return true
       }
+      // HTTP 200 但 ok:false 的业务失败：不能静默吞掉，必须给用户明确反馈
+      Message.error(res.data.message || t('apply.draft_save_failed'))
       return false
     }
     const res = await api.post<ApiResponse<{ public_uuid: string }>>('/workflow/instances', payload)
@@ -564,6 +591,8 @@ async function saveDraft(silent = false): Promise<boolean> {
       }
       return true
     }
+    // HTTP 200 但 ok:false 的业务失败：不能静默吞掉，必须给用户明确反馈
+    Message.error(res.data.message || t('apply.draft_save_failed'))
     return false
   } catch (e) {
     Message.error(e instanceof Error ? e.message : t('apply.draft_save_failed'))
@@ -595,6 +624,9 @@ async function submit() {
           })
         }
         embedNavigate('instance-detail', { uuid: res.data.data.public_uuid })
+      } else {
+        // HTTP 200 但 ok:false 的业务失败：不能静默吞掉，必须给用户明确反馈
+        Message.error(res.data.message || t('apply.submit_failed'))
       }
     } else {
       const res = await api.post<ApiResponse<{ public_uuid: string }>>('/workflow/instances', payload)
@@ -610,6 +642,9 @@ async function submit() {
           })
         }
         embedNavigate('instance-detail', { uuid: res.data.data.public_uuid })
+      } else {
+        // HTTP 200 但 ok:false 的业务失败：不能静默吞掉，必须给用户明确反馈
+        Message.error(res.data.message || t('apply.submit_failed'))
       }
     }
   } catch (e) {
@@ -632,9 +667,9 @@ async function loadDraftContext(instanceRef: string) {
       status: string
     }>
   >(`/workflow/instances/${instanceRef}`)
-  if (!res.data.ok) throw new Error(res.data.message || '无法加载草稿')
+  if (!res.data.ok) throw new Error(res.data.message || t('apply.draft_load_failed'))
   const ctx = res.data.data
-  if (ctx.status !== 'draft') throw new Error('该申请已不是草稿')
+  if (ctx.status !== 'draft') throw new Error(t('apply.not_draft'))
   draftUuid.value = ctx.public_uuid
   workflowDefId.value = ctx.definition_id
   processTitle.value = ctx.definition_name || processTitle.value
@@ -737,14 +772,14 @@ onMounted(async () => {
   margin: 0;
   font-size: 1.375rem;
   font-weight: 600;
-  color: var(--text, #1f2329);
+  color: var(--text);
   line-height: 1.3;
 }
 
 .apply-resubmit-hint {
   margin: var(--app-space-4) 0 0;
-  font-size: var(--app-font-xs, 13px);
-  color: var(--text-tertiary, #9699a6);
+  font-size: var(--app-font-xs);
+  color: var(--text-tertiary);
 }
 
 .apply-page {
@@ -793,7 +828,7 @@ onMounted(async () => {
   justify-content: flex-end;
   margin-top: var(--app-space-16);
   padding-top: var(--app-space-12);
-  border-top: 1px solid var(--border, #e6e9ef);
+  border-top: 1px solid var(--border);
 }
 
 @media (max-width: 767px) {
@@ -807,7 +842,7 @@ onMounted(async () => {
     padding: var(--app-space-10) var(--app-space-14);
     background: rgb(255 255 255 / 94%);
     backdrop-filter: blur(10px);
-    border-top: 1px solid var(--border, #e6e9ef);
+    border-top: 1px solid var(--border);
     box-shadow: var(--shadow-md);
   }
 
@@ -834,7 +869,7 @@ onMounted(async () => {
 }
 
 .apply-org-item :deep(.arco-form-item) {
-  margin-bottom: var(--app-space-form-item, 12px);
+  margin-bottom: var(--app-space-form-item);
 }
 
 @media (min-width: 768px) {
@@ -866,7 +901,7 @@ onMounted(async () => {
   }
 
   .apply-org-grid--with-org .apply-org-item--org :deep(.arco-form-item) {
-    margin-bottom: var(--app-space-form-item, 12px);
+    margin-bottom: var(--app-space-form-item);
   }
 }
 </style>

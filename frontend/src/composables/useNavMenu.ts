@@ -89,17 +89,9 @@ export function useNavMenu() {
     ),
   )
 
-  const showMoreTab = computed(() => {
-    const extraPrimary = primaryItems.value.filter(
-      (item) => !(CORE_BOTTOM_TAB_KEYS as readonly string[]).includes(item.key),
-    )
-    return extraPrimary.length > 0 || showStatsGroup.value || showSystemAdmin.value
-  })
-
   return {
     primaryItems,
     bottomBarTabs,
-    showMoreTab,
     showStatsGroup,
     showSystemAdmin,
     showFormStudio,

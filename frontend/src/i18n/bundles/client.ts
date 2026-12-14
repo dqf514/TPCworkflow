@@ -26,6 +26,8 @@ export const clientZh: Record<string, string> = {
 
   'client.download_zip_hint': 'ZIP 解压后运行 TPCWorkflow-Setup.exe。',
 
+  'client.size_approx': '约 {size} MB',
+
 }
 
 
@@ -57,6 +59,8 @@ export const clientEn: Record<string, string> = {
   'client.download_setup_hint': 'First run installs automatically. Installed users can check for updates in the client.',
 
   'client.download_zip_hint': 'Extract the ZIP, then run TPCWorkflow-Setup.exe.',
+
+  'client.size_approx': 'About {size} MB',
 
 }
 

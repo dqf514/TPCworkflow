@@ -2,16 +2,16 @@
   <div class="mapping-manager">
     <div class="mapping-toolbar">
       <a-space wrap>
-        <a-button type="primary" :disabled="!sectorId" @click="openCreate">新建映射方案</a-button>
+        <a-button type="primary" :disabled="!sectorId" @click="openCreate">{{ t('finance.profile_create') }}</a-button>
         <a-dropdown :disabled="!sectorId" @select="cloneFromBuiltin">
-          <a-button>从内置方案复制</a-button>
+          <a-button>{{ t('finance.mapping_clone_builtin') }}</a-button>
           <template #content>
             <a-doption v-for="tpl in builtinTemplates" :key="tpl.id" :value="tpl.id">
               {{ tpl.name }}
             </a-doption>
           </template>
         </a-dropdown>
-        <a-button :disabled="!sectorId" @click="loadMappings">刷新</a-button>
+        <a-button :disabled="!sectorId" @click="loadMappings">{{ t('finance.refresh') }}</a-button>
       </a-space>
     </div>
 
@@ -23,35 +23,35 @@
       :pagination="false"
     >
       <template #columns>
-        <a-table-column title="方案名称" data-index="name" :width="180" />
-        <a-table-column title="分录模式" :width="200">
+        <a-table-column :title="t('finance.profile_name')" data-index="name" :width="180" />
+        <a-table-column :title="t('finance.line_mode')" :width="200">
           <template #cell="{ record }">
             {{ lineModeLabel(record.line_mode) }}
           </template>
         </a-table-column>
-        <a-table-column title="适用流程" :width="220">
+        <a-table-column :title="t('finance.applied_flows')" :width="220">
           <template #cell="{ record }">
             {{ formatDefinitionNames(record.definition_ids) }}
           </template>
         </a-table-column>
-        <a-table-column title="映射列数" :width="100">
+        <a-table-column :title="t('finance.mapping_columns')" :width="100">
           <template #cell="{ record }">
             {{ record.column_mappings?.length || 0 }}
           </template>
         </a-table-column>
-        <a-table-column title="状态" :width="80">
+        <a-table-column :title="t('finance.status')" :width="80">
           <template #cell="{ record }">
             <a-tag :color="record.is_active ? 'green' : 'gray'">
-              {{ record.is_active ? '启用' : '停用' }}
+              {{ record.is_active ? t('finance.enabled') : t('finance.disabled') }}
             </a-tag>
           </template>
         </a-table-column>
-        <a-table-column title="操作" :width="160" fixed="right">
+        <a-table-column :title="t('finance.actions')" :width="160" fixed="right">
           <template #cell="{ record }">
             <a-space>
-              <a-button type="text" size="small" @click="openEdit(record)">编辑</a-button>
-              <a-popconfirm content="确定删除该映射方案？" @ok="removeMapping(record.id)">
-                <a-button type="text" size="small" status="danger">删除</a-button>
+              <a-button type="text" size="small" @click="openEdit(record)">{{ t('common.edit') }}</a-button>
+              <a-popconfirm :content="t('finance.delete_confirm')" @ok="removeMapping(record.id)">
+                <a-button type="text" size="small" status="danger">{{ t('common.delete') }}</a-button>
               </a-popconfirm>
             </a-space>
           </template>
@@ -61,7 +61,7 @@
 
     <a-drawer
       v-model:visible="editorVisible"
-      :title="editorId ? '编辑映射方案' : '新建映射方案'"
+      :title="editorId ? t('finance.drawer_title_edit') : t('finance.profile_create')"
       :width="920"
       unmount-on-close
       :footer="false"
@@ -70,46 +70,46 @@
       <a-form layout="vertical" :model="form">
         <a-row :gutter="16">
           <a-col :span="12">
-            <a-form-item field="name" label="方案名称" required>
-              <a-input v-model="form.name" placeholder="如：财务报销凭证" />
+            <a-form-item field="name" :label="t('finance.profile_name')" required>
+              <a-input v-model="form.name" :placeholder="t('finance.profile_name_ph')" />
             </a-form-item>
           </a-col>
           <a-col :span="12">
-            <a-form-item field="line_mode" label="分录模式">
+            <a-form-item field="line_mode" :label="t('finance.line_mode')">
               <a-select v-model="form.line_mode" :options="lineModeOpts" />
             </a-form-item>
           </a-col>
         </a-row>
 
-        <a-form-item field="description" label="说明">
+        <a-form-item field="description" :label="t('finance.description')">
           <a-textarea v-model="form.description" :auto-size="{ minRows: 2, maxRows: 4 }" />
         </a-form-item>
 
-        <a-form-item field="definition_ids" label="适用流程（可多选）">
+        <a-form-item field="definition_ids" :label="t('finance.applied_flows_multi')">
           <a-select
             v-model="form.definition_ids"
             :options="definitionOpts"
             multiple
             allow-search
-            placeholder="选择本方案适用的流程定义"
+            :placeholder="t('finance.definition_ph')"
             @change="onDefinitionsChange"
           />
         </a-form-item>
 
         <a-row v-if="form.line_mode === 'expense_detail'" :gutter="16">
           <a-col :span="12">
-            <a-form-item field="detail_key" label="明细字段 key">
-              <a-input v-model="form.detail_key" placeholder="如 expense_items" />
+            <a-form-item field="detail_key" :label="t('finance.detail_key_label')">
+              <a-input v-model="form.detail_key" :placeholder="t('finance.detail_key_ph')" />
             </a-form-item>
           </a-col>
           <a-col :span="12">
-            <a-form-item field="amount_source_key" label="金额列 key">
-              <a-input v-model="form.amount_source_key" placeholder="如 amount" />
+            <a-form-item field="amount_source_key" :label="t('finance.amount_key_label')">
+              <a-input v-model="form.amount_source_key" :placeholder="t('finance.amount_key_ph')" />
             </a-form-item>
           </a-col>
         </a-row>
 
-        <a-divider orientation="left">导出默认参数</a-divider>
+        <a-divider orientation="left">{{ t('finance.export_defaults') }}</a-divider>
         <div class="export-options-grid">
           <a-form-item
             v-for="opt in exportOptionRows"
@@ -132,8 +132,8 @@
         </div>
 
         <a-divider orientation="left">
-          模板列映射
-          <a-button type="text" size="small" @click="addColumnMapping">添加映射</a-button>
+          {{ t('finance.column_mappings') }}
+          <a-button type="text" size="small" @click="addColumnMapping">{{ t('finance.add_mapping') }}</a-button>
         </a-divider>
 
         <a-table
@@ -145,35 +145,35 @@
           :scroll="{ x: 860 }"
         >
           <template #columns>
-            <a-table-column title="模板列" :width="220">
+            <a-table-column :title="t('finance.template_column')" :width="220">
               <template #cell="{ record }">
                 <a-select
                   v-model="record.template_key"
                   :options="templateColumnOpts"
                   allow-search
-                  placeholder="选择用友模板列"
+                  :placeholder="t('finance.template_column_ph')"
                   @change="(v: string) => syncTemplateLabel(record, v)"
                 />
               </template>
             </a-table-column>
-            <a-table-column title="数据来源" :width="130">
+            <a-table-column :title="t('finance.source_type')" :width="130">
               <template #cell="{ record }">
                 <a-select v-model="record.source_type" :options="sourceTypeOpts" />
               </template>
             </a-table-column>
-            <a-table-column title="来源字段 / 固定值" :width="220">
+            <a-table-column :title="t('finance.source_field_or_constant')" :width="220">
               <template #cell="{ record }">
                 <a-input
                   v-if="record.source_type === 'constant'"
                   v-model="record.constant_value"
-                  placeholder="固定写入模板的值"
+                  :placeholder="t('finance.constant_value_ph')"
                 />
                 <a-select
                   v-else-if="record.source_type === 'export_option'"
                   v-model="record.source_key"
                   :options="exportOptionKeyOpts"
                   allow-search
-                  placeholder="导出参数 key"
+                  :placeholder="t('finance.export_option_key_ph')"
                 />
                 <a-select
                   v-else
@@ -181,14 +181,14 @@
                   :options="workflowFieldOpts"
                   allow-search
                   allow-create
-                  placeholder="选择或输入字段 key"
+                  :placeholder="t('finance.field_key_ph')"
                 />
               </template>
             </a-table-column>
-            <a-table-column title="值映射表" :width="220">
+            <a-table-column :title="t('finance.value_mapping')" :width="220">
               <template #cell="{ record }">
                 <a-button size="mini" @click="openLookupEditor(record)">
-                  {{ lookupCount(record) ? `已配置 ${lookupCount(record)} 项` : '编辑映射' }}
+                  {{ lookupCount(record) ? t('finance.lookup_configured', { n: lookupCount(record) }) : t('finance.lookup_edit') }}
                 </a-button>
               </template>
             </a-table-column>
@@ -200,21 +200,21 @@
                   size="small"
                   @click="removeColumnMapping(record._uid!)"
                 >
-                  删除
+                  {{ t('common.delete') }}
                 </a-button>
               </template>
             </a-table-column>
           </template>
         </a-table>
 
-        <a-form-item field="is_active" label="启用" class="mt-4">
+        <a-form-item field="is_active" :label="t('finance.enabled')" class="mt-4">
           <a-switch v-model="form.is_active" />
         </a-form-item>
 
         <div class="drawer-footer">
           <a-space>
-            <a-button @click="editorVisible = false">取消</a-button>
-            <a-button type="primary" :loading="saving" @click="saveMapping">保存</a-button>
+            <a-button @click="editorVisible = false">{{ t('common.cancel') }}</a-button>
+            <a-button type="primary" :loading="saving" @click="saveMapping">{{ t('common.save') }}</a-button>
           </a-space>
         </div>
       </a-form>
@@ -222,19 +222,19 @@
 
     <a-modal
       v-model:visible="lookupVisible"
-      title="编辑值映射表"
+      :title="t('finance.lookup_modal_title')"
       :width="560"
       unmount-on-close
       @ok="applyLookup"
     >
-      <p class="lookup-hint">将工作流字段值转换为写入用友模板的值，例如消费类别 → 科目编码。</p>
+      <p class="lookup-hint">{{ t('finance.lookup_hint') }}</p>
       <div v-for="(row, idx) in lookupRows" :key="idx" class="lookup-row">
-        <a-input v-model="row.source" placeholder="源值" />
+        <a-input v-model="row.source" :placeholder="t('finance.lookup_source_ph')" />
         <span class="lookup-arrow">→</span>
-        <a-input v-model="row.target" placeholder="目标值" />
-        <a-button type="text" status="danger" @click="lookupRows.splice(idx, 1)">删</a-button>
+        <a-input v-model="row.target" :placeholder="t('finance.lookup_target_ph')" />
+        <a-button type="text" status="danger" @click="lookupRows.splice(idx, 1)">{{ t('common.delete') }}</a-button>
       </div>
-      <a-button long class="mt-2" @click="lookupRows.push({ source: '', target: '' })">添加一行</a-button>
+      <a-button long class="mt-2" @click="lookupRows.push({ source: '', target: '' })">{{ t('finance.lookup_add_row') }}</a-button>
     </a-modal>
   </div>
 </template>
@@ -331,14 +331,18 @@ const definitionOpts = computed(() =>
 
 const templateColumnOpts = computed(() =>
   templateColumns.value.map((c) => ({
-    label: `${c.label}（${c.key}）`,
+    label: t('finance.opt_template_column', { label: c.label, key: c.key }),
     value: c.key,
   })),
 )
 
 const workflowFieldOpts = computed(() =>
   workflowFields.value.map((f) => ({
-    label: `[${f.group || f.scope}] ${f.label}（${f.key}）`,
+    label: t('finance.opt_workflow_field', {
+      group: f.group || f.scope,
+      label: f.label,
+      key: f.key,
+    }),
     value: f.scope === 'detail' && f.detail_key ? `${f.detail_key}.${f.key}` : f.key,
   })),
 )
@@ -352,7 +356,7 @@ function lineModeLabel(mode: string) {
 }
 
 function formatDefinitionNames(ids: number[]) {
-  if (!ids?.length) return '未限定（按内置规则匹配）'
+  if (!ids?.length) return t('finance.unrestricted')
   return ids
     .map((id) => workflowDefinitions.value.find((d) => d.id === id)?.name || `#${id}`)
     .join('、')
@@ -556,12 +560,12 @@ async function saveMapping() {
       const res = (await api.put(`/workflow/finance-export/mappings/${editorId.value}`, body)) as {
         data: ApiResponse<MappingRow>
       }
-      if (!res.data.ok) throw new Error(res.data.message || '保存失败')
+      if (!res.data.ok) throw new Error(res.data.message || t('common.save_failed'))
     } else {
       const res = (await api.post('/workflow/finance-export/mappings', body)) as {
         data: ApiResponse<MappingRow>
       }
-      if (!res.data.ok) throw new Error(res.data.message || '创建失败')
+      if (!res.data.ok) throw new Error(res.data.message || t('common.create_failed'))
     }
     Message.success(t('finance.mapping_saved'))
     editorVisible.value = false

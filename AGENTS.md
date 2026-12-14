@@ -51,6 +51,12 @@ Warning: most `test_*.py` run against the real dev DB `backend/data/tpcworkflow.
 - Comments/docstrings/UI copy in Chinese; identifiers in English.
 - Orphan files (don't edit, don't follow): `frontend/src/views/admin/FlowRolesAdminView.vue`, `UsersAdminView.vue`, `components/DynamicForm.vue`.
 
+## Git 工作流（用户约定）
+
+- **每次修改完成并验证通过后，必须提交并推送 GitHub**（`origin/main`），不要等用户提醒。
+- 提交信息用 Conventional Commits + 中文描述（如 `fix(workflow): ...`、`fix(frontend): ...`），正文分条列出改动。
+- 推送前确保 `npm run build`（前端改动）与相关后端测试通过。
+
 ## Production notes
 
 - Prod: nginx `wf.imcsh.com`, `BEHIND_PROXY=1`, `FLASK_DEBUG=0`, `TPC_SKIP_STARTUP_MAINTENANCE=1`. After a prod upgrade run `scripts/upgrade_db.py` manually — never at restart.

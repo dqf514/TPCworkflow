@@ -65,16 +65,22 @@ export const CONDITION_OPS = [
   { value: 'lte', labelKey: 'flowDesign.op_lte' },
 ] as const
 
+/**
+ * 节点类型展示元数据。
+ * 颜色一律引用 main.css 的 --wf-node-* 令牌（禁止硬编码色值），
+ * 暗色主题自动生效；fill/stroke 仅被遗留的 wfLogicFlowNodes.ts 引用，
+ * 与 header 指向同一令牌，避免两套色板漂移。
+ */
 export const NODE_TYPE_META: Record<
   string,
   { fill: string; stroke: string; header: string; labelKey: string }
 > = {
-  start: { fill: '#e8f3ff', stroke: '#165dff', header: '#165dff', labelKey: 'flowDesign.node_start' },
-  approver: { fill: '#fff7e8', stroke: '#ff7d00', header: '#ff7d00', labelKey: 'flowDesign.node_approver' },
-  handler: { fill: '#e8fffb', stroke: '#0fc6c2', header: '#0fc6c2', labelKey: 'flowDesign.node_handler' },
-  cc: { fill: '#e8ffea', stroke: '#00b42a', header: '#00b42a', labelKey: 'flowDesign.node_cc' },
-  condition: { fill: '#f2f3f5', stroke: '#86909c', header: '#86909c', labelKey: 'flowDesign.node_condition' },
-  end: { fill: '#f7f8fa', stroke: '#c9cdd4', header: '#4e5969', labelKey: 'flowDesign.node_end' },
+  start: { fill: 'var(--wf-node-start)', stroke: 'var(--wf-node-start)', header: 'var(--wf-node-start)', labelKey: 'flowDesign.node_start' },
+  approver: { fill: 'var(--wf-node-approver)', stroke: 'var(--wf-node-approver)', header: 'var(--wf-node-approver)', labelKey: 'flowDesign.node_approver' },
+  handler: { fill: 'var(--wf-node-handler)', stroke: 'var(--wf-node-handler)', header: 'var(--wf-node-handler)', labelKey: 'flowDesign.node_handler' },
+  cc: { fill: 'var(--wf-node-cc)', stroke: 'var(--wf-node-cc)', header: 'var(--wf-node-cc)', labelKey: 'flowDesign.node_cc' },
+  condition: { fill: 'var(--wf-node-condition)', stroke: 'var(--wf-node-condition)', header: 'var(--wf-node-condition)', labelKey: 'flowDesign.node_condition' },
+  end: { fill: 'var(--wf-node-end)', stroke: 'var(--wf-node-end)', header: 'var(--wf-node-end)', labelKey: 'flowDesign.node_end' },
 }
 
 export function defaultNodeConfig(type: string): WorkflowNodeConfig & { branches?: ConditionBranch[] } {
@@ -95,7 +101,9 @@ export function defaultNodeConfig(type: string): WorkflowNodeConfig & { branches
     return { title: '' }
   }
   if (type === 'start') {
-    return { title: '申请人' }
+    // 标题留空：展示层 nodeDisplayTitle 会回退到 t('flowDesign.node_start')，
+    // 避免把硬编码中文「申请人」写进流程图 JSON
+    return { title: '' }
   }
   return { title: '' }
 }

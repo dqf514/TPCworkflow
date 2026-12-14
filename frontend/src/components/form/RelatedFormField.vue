@@ -196,9 +196,9 @@ function openDetail(item: RelatedFormValue) {
   align-items: center;
   gap: var(--app-space-8);
   padding: var(--app-space-10) var(--app-space-12);
-  border: 1px solid var(--border, #e6e9ef);
-  border-radius: var(--radius-sm, 8px);
-  background: var(--surface, #ffffff);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 
 .related-item-main {
@@ -211,12 +211,12 @@ function openDetail(item: RelatedFormValue) {
 
 .related-title {
   font-weight: 500;
-  color: var(--text, #323338);
+  color: var(--text);
 }
 
 .related-meta {
   font-size: var(--app-font-xs);
-  color: var(--text-tertiary, #9699a6);
+  color: var(--text-tertiary);
 }
 
 .related-pick-btn {

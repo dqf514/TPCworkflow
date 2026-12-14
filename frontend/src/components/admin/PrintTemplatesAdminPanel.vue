@@ -1,39 +1,39 @@
 <template>
   <a-card class="settings-card" :bordered="false">
     <div class="flex flex-wrap justify-between gap-2 mb-3">
-      <p class="text-sm text-gray-500 m-0">管理可配置打印模板：文案、Logo、公章、明细表列与邮件模板。</p>
-      <a-button type="primary" @click="openEdit()">新建模板</a-button>
+      <p class="text-sm text-gray-500 m-0">{{ t('print.admin_desc') }}</p>
+      <a-button type="primary" @click="openEdit()">{{ t('print.new_template') }}</a-button>
     </div>
 
     <a-table :data="rows" :loading="loading" row-key="id" :pagination="false">
       <template #columns>
-        <a-table-column title="编码" data-index="code" :width="160" />
-        <a-table-column title="名称" data-index="name" />
-        <a-table-column title="分类" data-index="category" :width="100" />
-        <a-table-column title="状态" :width="88">
+        <a-table-column :title="t('print.col_code')" data-index="code" :width="160" />
+        <a-table-column :title="t('print.col_name')" data-index="name" />
+        <a-table-column :title="t('print.col_category')" data-index="category" :width="100" />
+        <a-table-column :title="t('print.col_status')" :width="88">
           <template #cell="{ record }">
             <a-tag :color="record.is_active ? 'green' : 'gray'">
-              {{ record.is_active ? '启用' : '停用' }}
+              {{ record.is_active ? t('print.enabled') : t('print.disabled') }}
             </a-tag>
           </template>
         </a-table-column>
-        <a-table-column title="类型" :width="88">
+        <a-table-column :title="t('print.col_type')" :width="88">
           <template #cell="{ record }">
-            <a-tag v-if="record.is_builtin" color="arcoblue">内置</a-tag>
-            <span v-else>自定义</span>
+            <a-tag v-if="record.is_builtin" color="arcoblue">{{ t('print.builtin') }}</a-tag>
+            <span v-else>{{ t('print.custom') }}</span>
           </template>
         </a-table-column>
-        <a-table-column title="操作" :width="220">
+        <a-table-column :title="t('print.col_actions')" :width="220">
           <template #cell="{ record }">
             <a-space>
-              <a-button size="mini" @click="openEdit(record)">编辑</a-button>
-              <a-button size="mini" @click="openClone(record)">克隆</a-button>
+              <a-button size="mini" @click="openEdit(record)">{{ t('common.edit') }}</a-button>
+              <a-button size="mini" @click="openClone(record)">{{ t('print.clone') }}</a-button>
               <a-popconfirm
                 v-if="!record.is_builtin"
-                content="确定删除该模板？"
+                :content="t('print.delete_confirm')"
                 @ok="removeRow(record.id)"
               >
-                <a-button size="mini" status="danger">删除</a-button>
+                <a-button size="mini" status="danger">{{ t('common.delete') }}</a-button>
               </a-popconfirm>
             </a-space>
           </template>
@@ -43,39 +43,39 @@
 
     <a-modal
       v-model:visible="modalVisible"
-      :title="edit.id ? `编辑模板：${edit.name}` : '新建打印模板'"
+      :title="edit.id ? t('print.edit_title', { name: edit.name }) : t('print.create_title')"
       :width="1080"
-      ok-text="保存"
+      :ok-text="t('common.save')"
       :ok-loading="saving"
       unmount-on-close
       @ok="save"
     >
       <a-tabs v-model:active-key="editTab">
-        <a-tab-pane key="basic" title="基本设置">
+        <a-tab-pane key="basic" :title="t('print.tab_basic')">
           <a-form :model="edit" layout="vertical">
             <a-row :gutter="12">
               <a-col :span="8">
-                <a-form-item field="code" label="模板编码" required>
+                <a-form-item field="code" :label="t('print.field_code')" required>
                   <a-input v-model="edit.code" :disabled="!!edit.id && edit.is_builtin" placeholder="debit_note_imc" />
                 </a-form-item>
               </a-col>
               <a-col :span="8">
-                <a-form-item field="name" label="模板名称" required>
+                <a-form-item field="name" :label="t('print.field_name')" required>
                   <a-input v-model="edit.name" />
                 </a-form-item>
               </a-col>
               <a-col :span="8">
-                <a-form-item field="is_active" label="启用">
+                <a-form-item field="is_active" :label="t('print.enabled')">
                   <a-switch v-model="edit.is_active" />
                 </a-form-item>
               </a-col>
             </a-row>
-            <a-form-item field="description" label="说明">
+            <a-form-item field="description" :label="t('print.description')">
               <a-input v-model="edit.description" />
             </a-form-item>
             <a-row :gutter="12">
               <a-col :span="8">
-                <a-form-item field="schema.page.size" label="纸张">
+                <a-form-item field="schema.page.size" :label="t('print.field_page_size')">
                   <a-select v-model="edit.schema.page!.size">
                     <a-option value="A4">A4</a-option>
                     <a-option value="A3">A3</a-option>
@@ -83,15 +83,15 @@
                 </a-form-item>
               </a-col>
               <a-col :span="8">
-                <a-form-item field="schema.page.orientation" label="方向">
+                <a-form-item field="schema.page.orientation" :label="t('print.field_orientation')">
                   <a-select v-model="edit.schema.page!.orientation">
-                    <a-option value="portrait">纵向</a-option>
-                    <a-option value="landscape">横向</a-option>
+                    <a-option value="portrait">{{ t('print.orientation_portrait') }}</a-option>
+                    <a-option value="landscape">{{ t('print.orientation_landscape') }}</a-option>
                   </a-select>
                 </a-form-item>
               </a-col>
               <a-col :span="8">
-                <a-form-item field="schema.page.marginMm" label="边距 (mm)">
+                <a-form-item field="schema.page.marginMm" :label="t('print.field_margin')">
                   <a-input-number v-model="edit.schema.page!.marginMm" :min="5" :max="30" />
                 </a-form-item>
               </a-col>
@@ -99,107 +99,107 @@
           </a-form>
         </a-tab-pane>
 
-        <a-tab-pane key="assets" title="图片资源">
+        <a-tab-pane key="assets" :title="t('print.tab_assets')">
           <a-row :gutter="16">
             <a-col :span="12">
-              <a-form-item field="schema.assets.logo.url" label="Logo 路径/URL">
-                <a-input v-model="edit.schema.assets!.logo!.url" placeholder="uploads/attachments/xxx.png 或 /api/v1/files/..." />
+              <a-form-item field="schema.assets.logo.url" :label="t('print.field_logo_url')">
+                <a-input v-model="edit.schema.assets!.logo!.url" :placeholder="t('print.logo_url_ph')" />
               </a-form-item>
-              <a-form-item field="schema.assets.logo.widthMm" label="Logo 宽度 (mm)">
+              <a-form-item field="schema.assets.logo.widthMm" :label="t('print.field_logo_width')">
                 <a-input-number v-model="edit.schema.assets!.logo!.widthMm" :min="10" :max="80" />
               </a-form-item>
               <input ref="logoInput" type="file" accept="image/*" class="hidden" @change="onLogoFile" />
-              <a-button size="small" :loading="logoUploading" @click="logoInput?.click()">上传 Logo</a-button>
+              <a-button size="small" :loading="logoUploading" @click="logoInput?.click()">{{ t('print.upload_logo') }}</a-button>
             </a-col>
             <a-col :span="12">
-              <a-form-item field="schema.assets.seal.url" label="公章 路径/URL">
+              <a-form-item field="schema.assets.seal.url" :label="t('print.field_seal_url')">
                 <a-input v-model="edit.schema.assets!.seal!.url" placeholder="uploads/attachments/seal.png" />
               </a-form-item>
-              <a-form-item field="schema.assets.seal.widthMm" label="公章 宽度 (mm)">
+              <a-form-item field="schema.assets.seal.widthMm" :label="t('print.field_seal_width')">
                 <a-input-number v-model="edit.schema.assets!.seal!.widthMm" :min="10" :max="80" />
               </a-form-item>
               <input ref="sealInput" type="file" accept="image/*" class="hidden" @change="onSealFile" />
-              <a-button size="small" :loading="sealUploading" @click="sealInput?.click()">上传公章</a-button>
+              <a-button size="small" :loading="sealUploading" @click="sealInput?.click()">{{ t('print.upload_seal') }}</a-button>
             </a-col>
           </a-row>
         </a-tab-pane>
 
-        <a-tab-pane key="content" title="区块内容">
+        <a-tab-pane key="content" :title="t('print.tab_content')">
           <a-collapse :default-active-key="['company', 'table', 'bank', 'email']">
-            <a-collapse-item key="company" header="公司信息 (headerRight)">
+            <a-collapse-item key="company" :header="t('print.block_company')">
               <a-textarea
                 v-model="blocks.company_info.content"
                 :auto-size="{ minRows: 4, maxRows: 8 }"
-                placeholder="多行公司地址..."
+                :placeholder="t('print.company_content_ph')"
               />
             </a-collapse-item>
-            <a-collapse-item key="table" header="明细表 (Particulars)">
+            <a-collapse-item key="table" :header="t('print.block_particulars')">
               <a-row :gutter="12" class="mb-2">
                 <a-col :span="8">
-                  <a-input v-model="blocks.particulars_table.title" placeholder="表格标题" />
+                  <a-input v-model="blocks.particulars_table.title" :placeholder="t('print.particulars_title_ph')" />
                 </a-col>
                 <a-col :span="8">
                   <a-input v-model="blocks.particulars_table.currencyLabel" placeholder="USD ($)" />
                 </a-col>
                 <a-col :span="8">
-                  <a-input v-model="blocks.particulars_table.fieldKey" placeholder="明细字段 key" />
+                  <a-input v-model="blocks.particulars_table.fieldKey" :placeholder="t('print.particulars_field_key_ph')" />
                 </a-col>
               </a-row>
               <div v-for="(col, ci) in blocks.particulars_table.columns || []" :key="ci" class="col-row">
-                <a-input v-model="col.header" placeholder="列标题" style="width: 140px" />
-                <a-input v-model="col.key" placeholder="字段 key" style="width: 120px" />
+                <a-input v-model="col.header" :placeholder="t('print.column_header_ph')" style="width: 140px" />
+                <a-input v-model="col.key" :placeholder="t('print.column_key_ph')" style="width: 120px" />
                 <a-input v-model="col.width" placeholder="42%" style="width: 80px" />
-                <a-button size="mini" status="danger" @click="removeColumn(ci)">删列</a-button>
+                <a-button size="mini" status="danger" @click="removeColumn(ci)">{{ t('common.delete') }}</a-button>
               </div>
-              <a-button size="mini" class="mt-2" @click="addColumn">添加列</a-button>
+              <a-button size="mini" class="mt-2" @click="addColumn">{{ t('print.add_column') }}</a-button>
             </a-collapse-item>
-            <a-collapse-item key="bank" header="付款信息 (Payment Advice)">
-              <p class="hint">左侧为固定银行信息；右侧可绑定表单字段。</p>
+            <a-collapse-item key="bank" :header="t('print.block_payment')">
+              <p class="hint">{{ t('print.payment_hint') }}</p>
               <div v-for="(item, i) in blocks.payment_advice.left || []" :key="`bl-${i}`" class="kv-row">
-                <a-input v-model="item.label" placeholder="标签" style="width: 120px" />
-                <a-input v-model="item.value" placeholder="固定值" />
-                <a-button size="mini" status="danger" @click="removeKv('left', i)">删</a-button>
+                <a-input v-model="item.label" :placeholder="t('print.kv_label_ph')" style="width: 120px" />
+                <a-input v-model="item.value" :placeholder="t('print.kv_value_ph')" />
+                <a-button size="mini" status="danger" @click="removeKv('left', i)">{{ t('common.delete') }}</a-button>
               </div>
-              <a-button size="mini" @click="addKv('left')">添加左侧行</a-button>
+              <a-button size="mini" @click="addKv('left')">{{ t('print.add_left_row') }}</a-button>
               <a-divider />
               <div v-for="(item, i) in blocks.payment_advice.right || []" :key="`br-${i}`" class="kv-row">
-                <a-input v-model="item.label" placeholder="标签" style="width: 120px" />
-                <a-input v-model="item.fieldKey" placeholder="表单 fieldKey" />
-                <a-button size="mini" status="danger" @click="removeKv('right', i)">删</a-button>
+                <a-input v-model="item.label" :placeholder="t('print.kv_label_ph')" style="width: 120px" />
+                <a-input v-model="item.fieldKey" :placeholder="t('print.kv_field_key_ph')" />
+                <a-button size="mini" status="danger" @click="removeKv('right', i)">{{ t('common.delete') }}</a-button>
               </div>
-              <a-button size="mini" @click="addKv('right')">添加右侧行</a-button>
+              <a-button size="mini" @click="addKv('right')">{{ t('print.add_right_row') }}</a-button>
             </a-collapse-item>
-            <a-collapse-item key="sign" header="签名区">
+            <a-collapse-item key="sign" :header="t('print.block_sign')">
               <div v-for="(line, i) in blocks.seal_sign.lines || []" :key="i" class="kv-row">
                 <a-input v-model="blocks.seal_sign.lines![i]" />
               </div>
-              <a-button size="mini" @click="blocks.seal_sign.lines!.push('')">添加签名行</a-button>
+              <a-button size="mini" @click="blocks.seal_sign.lines!.push('')">{{ t('print.add_sign_line') }}</a-button>
             </a-collapse-item>
           </a-collapse>
         </a-tab-pane>
 
-        <a-tab-pane key="email" title="邮件模板">
+        <a-tab-pane key="email" :title="t('print.tab_email')">
           <a-radio-group v-model="emailLang" type="button" class="mb-3">
             <a-radio value="en">English</a-radio>
             <a-radio value="zh">中文</a-radio>
           </a-radio-group>
           <a-form :model="edit" layout="vertical">
-            <a-form-item :field="`schema.emailTemplates.${emailLang}.subject`" label="邮件主题">
+            <a-form-item :field="`schema.emailTemplates.${emailLang}.subject`" :label="t('print.email_subject')">
               <a-input v-model="currentEmail.subject" placeholder="Debit Note {{debit_note_no}}" />
             </a-form-item>
-            <a-form-item :field="`schema.emailTemplates.${emailLang}.greeting`" label="称呼">
+            <a-form-item :field="`schema.emailTemplates.${emailLang}.greeting`" :label="t('print.email_greeting')">
               <a-input v-model="currentEmail.greeting" placeholder="Dear {{recipient_name}}," />
             </a-form-item>
-            <a-form-item :field="`schema.emailTemplates.${emailLang}.body`" label="正文">
+            <a-form-item :field="`schema.emailTemplates.${emailLang}.body`" :label="t('print.email_body')">
               <a-textarea v-model="currentEmail.body" :auto-size="{ minRows: 6, maxRows: 12 }" />
             </a-form-item>
             <a-alert type="info">
-              可用占位符：{{placeholderHint}}
+              {{ t('print.email_placeholder_prefix') }}{{placeholderHint}}
             </a-alert>
           </a-form>
         </a-tab-pane>
 
-        <a-tab-pane key="preview" title="预览">
+        <a-tab-pane key="preview" :title="t('print.tab_preview')">
           <div class="preview-frame">
             <ConfigurablePrintSheet
               v-if="edit.schema"
@@ -211,12 +211,12 @@
       </a-tabs>
     </a-modal>
 
-    <a-modal v-model:visible="cloneVisible" title="克隆模板" @ok="doClone">
+    <a-modal v-model:visible="cloneVisible" :title="t('print.clone_title')" @ok="doClone">
       <a-form :model="cloneForm" layout="vertical">
-        <a-form-item field="code" label="新编码" required>
+        <a-form-item field="code" :label="t('print.clone_new_code')" required>
           <a-input v-model="cloneForm.code" />
         </a-form-item>
-        <a-form-item field="name" label="新名称" required>
+        <a-form-item field="name" :label="t('print.clone_new_name')" required>
           <a-input v-model="cloneForm.name" />
         </a-form-item>
       </a-form>
@@ -351,7 +351,7 @@ async function openEdit(row?: PrintTemplateRow) {
 function openClone(row: PrintTemplateRow) {
   cloneSourceId.value = row.id
   cloneForm.code = `${row.code}_copy`
-  cloneForm.name = `${row.name} (副本)`
+  cloneForm.name = t('print.copy_name', { name: row.name })
   cloneVisible.value = true
 }
 

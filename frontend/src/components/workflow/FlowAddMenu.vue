@@ -106,18 +106,18 @@ function pick(type: string) {
 }
 
 .add-approver .add-icon {
-  background: #ff7d00;
+  background: var(--wf-node-approver);
 }
 
 .add-cc .add-icon {
-  background: #00b42a;
+  background: var(--wf-node-cc);
 }
 
 .add-handler .add-icon {
-  background: #0fc6c2;
+  background: var(--wf-node-handler);
 }
 
 .add-condition .add-icon {
-  background: var(--text-tertiary);
+  background: var(--wf-node-condition);
 }
 </style>

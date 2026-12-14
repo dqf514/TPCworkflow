@@ -43,13 +43,13 @@ const emit = defineEmits<{ add: [type: string] }>()
 .flow-line {
   width: 32px;
   height: 2px;
-  background: #c9cdd4;
+  background: var(--border-strong);
 }
 
 .flow-line-v {
   width: 2px;
   height: 28px;
-  background: #c9cdd4;
+  background: var(--border-strong);
 }
 
 .flow-connector.is-readonly .flow-line {
@@ -60,7 +60,7 @@ const emit = defineEmits<{ add: [type: string] }>()
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #c9cdd4;
+  background: var(--border-strong);
   flex-shrink: 0;
 }
 </style>

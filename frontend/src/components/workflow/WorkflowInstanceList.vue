@@ -1,5 +1,5 @@
 <template>
-  <div class="wf-instance-list">
+  <div ref="listRoot" class="wf-instance-list" @keydown="onListKeydown">
     <div v-if="isDesktop && columnSettingsKey" class="wf-il-toolbar">
       <a-popover trigger="click" position="br" :content-style="{ padding: 'var(--app-space-12) var(--app-space-14)' }">
         <a-button size="mini" type="text" class="wf-il-col-btn">
@@ -206,7 +206,10 @@
           class="wf-il-mobile-card app-card-hover"
           :class="mobileCardClass?.(record)"
           :bordered="false"
+          :tabindex="0"
           @click="emit('row-click', record)"
+          @keydown.enter.prevent="emit('row-click', record)"
+          @keydown.space.prevent="emit('row-click', record)"
         >
           <div class="wf-il-mobile-head">
             <span class="wf-il-mobile-no">
@@ -256,13 +259,24 @@
           </div>
         </a-card>
         <a-empty v-if="!rows.length" :description="t('workflow.instance_list_empty')" />
+
+        <!-- 移动端分页：服务端分页列表不能只渲染首屏卡片，紧凑模式仅提供翻页 -->
+        <div v-if="mobilePager" class="wf-il-mobile-pager">
+          <a-pagination
+            simple
+            :current="mobilePager.current"
+            :page-size="mobilePager.pageSize"
+            :total="mobilePager.total"
+            @change="(page: number) => emit('page-change', page)"
+          />
+        </div>
       </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconSettings } from '@arco-design/web-vue/es/icon'
 import { useBreakpoint } from '@/composables/useBreakpoint'
@@ -425,6 +439,24 @@ const tableScroll = computed<Record<string, unknown>>(
   () => props.scroll || { x: 'max-content' },
 )
 
+// 移动端分页：从 pagination prop 派生；未启用分页或只有一页时不渲染，
+// 翻页事件复用既有的 page-change（紧凑模式不提供每页条数切换）
+const mobilePager = computed(() => {
+  const p = props.pagination
+  if (!p || typeof p !== 'object') return null
+  const total = Number(p.total ?? 0)
+  const pageSize = Number(p.pageSize ?? 0)
+  const current = Number(p.current ?? 1)
+  if (total <= 0 || pageSize <= 0) return null
+  // 数据只有一页时隐藏分页
+  if (Math.ceil(total / pageSize) <= 1) return null
+  return {
+    total,
+    pageSize,
+    current: Number.isFinite(current) && current > 0 ? current : 1,
+  }
+})
+
 function recordKey(record: WorkflowInstanceListRow): string | number {
   const raw = record[props.rowKey as keyof WorkflowInstanceListRow]
   return raw != null ? (raw as string | number) : record.id
@@ -454,6 +486,42 @@ function displayStatus(record: WorkflowInstanceListRow): string {
   if (props.statusFormatter) return props.statusFormatter(record)
   return formatInstanceListStatus(record, t)
 }
+
+/**
+ * 桌面表格行键盘可达：Arco a-table 不支持行级属性透传（无 row-attrs），
+ * 这里在 DOM 层补 tabindex（与 utils/a11yDom.ts 同思路），Enter/Space 复用行自身 click。
+ * 只作用于本组件的表格，避免给其他管理表格增加 tab 停留点。
+ */
+const listRoot = ref<HTMLElement | null>(null)
+
+function patchTableRows() {
+  const root = listRoot.value
+  if (!root) return
+  root.querySelectorAll<HTMLElement>('table tbody tr.arco-table-tr').forEach((tr) => {
+    if (!tr.hasAttribute('tabindex')) tr.setAttribute('tabindex', '0')
+  })
+}
+
+function onListKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Enter' && e.key !== ' ') return
+  const target = e.target as HTMLElement | null
+  // 行内按钮/链接/勾选框自行响应 Enter，不重复触发行点击
+  if (target?.closest('button, a, input, .arco-checkbox')) return
+  const tr = target?.closest?.('tr.arco-table-tr')
+  if (!tr || !listRoot.value?.contains(tr)) return
+  e.preventDefault()
+  tr.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+}
+
+watch(
+  [() => props.rows, () => props.loading, isDesktop],
+  async () => {
+    if (!isDesktop.value) return
+    await nextTick()
+    patchTableRows()
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>
@@ -510,6 +578,13 @@ function displayStatus(record: WorkflowInstanceListRow): string {
 
 .wf-instance-list :deep(.arco-table-tr) {
   cursor: pointer;
+}
+
+/* 键盘焦点可见：与 main.css 的焦点环口径一致 */
+.wf-instance-list :deep(tr.arco-table-tr:focus-visible),
+.wf-il-mobile-card:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 
 .wf-instance-list :deep(.arco-table-th) {
@@ -673,5 +748,11 @@ function displayStatus(record: WorkflowInstanceListRow): string {
   margin-top: var(--app-space-12);
   padding-top: var(--app-space-10);
   border-top: 1px solid var(--divider, #efeeea);
+}
+
+.wf-il-mobile-pager {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--app-space-12);
 }
 </style>

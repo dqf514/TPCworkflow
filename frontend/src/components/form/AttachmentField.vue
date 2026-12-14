@@ -256,7 +256,7 @@ function beforeRemove(file: FileItem) {
 }
 
 .att-empty {
-  color: var(--text-tertiary, #9699a6);
+  color: var(--text-tertiary);
   font-size: var(--app-font-md);
 }
 
@@ -264,19 +264,19 @@ function beforeRemove(file: FileItem) {
   display: inline-block;
   margin-top: var(--app-space-4);
   font-size: var(--app-font-sm);
-  color: var(--text-secondary, #676879);
+  color: var(--text-secondary);
 }
 
 .att-hint {
   margin: var(--app-space-4) 0 0;
   font-size: var(--app-font-xs);
-  color: var(--text-tertiary, #9699a6);
+  color: var(--text-tertiary);
   line-height: 1.4;
   word-break: break-word;
 }
 
 .att-hint--tip {
-  color: var(--text-secondary, #676879);
+  color: var(--text-secondary);
 }
 
 .att-list {
@@ -286,6 +286,6 @@ function beforeRemove(file: FileItem) {
 }
 
 .att-list a {
-  color: var(--brand, #5034ff);
+  color: var(--brand);
 }
 </style>

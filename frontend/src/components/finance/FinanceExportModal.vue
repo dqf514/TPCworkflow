@@ -1,25 +1,25 @@
 <template>
   <a-modal
     v-model:visible="visible"
-    title="导出到财务系统格式"
+    :title="t('finance.export_modal_title')"
     :ok-loading="submitting"
-    ok-text="导出凭证"
-    cancel-text="取消"
+    :ok-text="t('finance.export_voucher_btn')"
+    :cancel-text="t('common.cancel')"
     :width="560"
     unmount-on-close
     @before-ok="handleSubmit"
     @cancel="handleCancel"
   >
     <p class="finance-export-desc">
-      按用友 YonSuite BIP「凭证导入」模板生成 Excel，可直接在财务系统中导入。请根据实际账簿填写下列参数。
+      {{ t('finance.export_modal_desc') }}
     </p>
 
     <a-form layout="vertical" :model="form">
-      <a-form-item field="profileId" label="导出方案" required>
+      <a-form-item field="profileId" :label="t('finance.export_profile_label')" required>
         <a-select
           v-model="form.profileId"
           :options="profileOpts"
-          placeholder="选择流程类型"
+          :placeholder="t('finance.export_profile_ph')"
           @change="onProfileChange"
         />
       </a-form-item>
@@ -94,7 +94,7 @@ const form = reactive({
 
 const profileOpts = computed(() =>
   profiles.value.map((p) => ({
-    label: p.source === 'custom' ? `${p.name}（自定义）` : p.name,
+    label: p.source === 'custom' ? t('finance.profile_custom', { name: p.name }) : p.name,
     value: p.id,
   })),
 )
@@ -178,7 +178,7 @@ async function handleSubmit() {
     const contentType = String(res.headers['content-type'] || '')
     if (contentType.includes('application/json')) {
       const text = await blob.text()
-      let msg = '导出失败'
+      let msg = t('finance.export_failed')
       try {
         const body = JSON.parse(text) as { message?: string }
         if (body.message) msg = body.message
@@ -189,7 +189,7 @@ async function handleSubmit() {
       return false
     }
     const profileName = profile?.name || form.profileId
-    const fallback = `凭证导入_${profileName}_${formatDateTime(new Date().toISOString()).replace(/[:\s]/g, '')}.xlsx`
+    const fallback = `${t('finance.export_file_prefix')}_${profileName}_${formatDateTime(new Date().toISOString()).replace(/[:\s]/g, '')}.xlsx`
     const fname = parseContentDispositionFilename(res.headers['content-disposition']) || fallback
     downloadBlob(blob, fname)
     Message.success(t('finance.export_success'))

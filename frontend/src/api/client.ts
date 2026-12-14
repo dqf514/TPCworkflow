@@ -2,6 +2,8 @@ import axios from 'axios'
 
 import { FRONTEND_UPLOAD_MAX_MB } from '@/utils/attachmentUpload'
 
+import { tRuntime } from '@/i18n/runtime'
+
 import {
   resetSessionRedirectFlag,
   scheduleSessionExpiredRedirect,
@@ -59,11 +61,12 @@ api.interceptors.response.use(
 
         scheduleSessionExpiredRedirect('session_expired')
 
-        return Promise.reject(new Error('登录已过期，请重新登录'))
+        // 文案走 i18n 运行时桥：login.session_expired 已在词典中（client bundle + 后端种子）
+        return Promise.reject(new Error(tRuntime('login.session_expired')))
 
       }
 
-      const msg = err.response?.data?.message || err.message || '请求失败'
+      const msg = err.response?.data?.message || err.message || tRuntime('common.request_failed')
 
       return Promise.reject(new Error(msg))
 
@@ -71,11 +74,11 @@ api.interceptors.response.use(
 
     if (err.response?.status === 413) {
 
-      return Promise.reject(new Error(`文件过大，单文件不能超过 ${FRONTEND_UPLOAD_MAX_MB} MB`))
+      return Promise.reject(new Error(tRuntime('common.file_too_large', { max: FRONTEND_UPLOAD_MAX_MB })))
 
     }
 
-    const msg = err.response?.data?.message || err.message || '请求失败'
+    const msg = err.response?.data?.message || err.message || tRuntime('common.request_failed')
 
     return Promise.reject(new Error(msg))
 

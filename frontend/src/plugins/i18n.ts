@@ -2,6 +2,7 @@ import { createI18n } from 'vue-i18n'
 import arcoZhCN from '@arco-design/web-vue/es/locale/lang/zh-cn'
 import arcoEnUS from '@arco-design/web-vue/es/locale/lang/en-us'
 import { api, type ApiResponse } from '@/api/client'
+import { setI18nRuntimeT } from '@/i18n/runtime'
 import { designerEn, designerZh } from '@/i18n/bundles/designer'
 import { settingsEn, settingsZh } from '@/i18n/bundles/settings'
 import { studioOrgEn, studioOrgZh } from '@/i18n/bundles/studioOrg'
@@ -107,11 +108,15 @@ export const i18n = createI18n({
   },
 })
 
+// 把 t 注入运行时桥（@/i18n/runtime），供 axios 拦截器等无法使用组合式 API 的模块取词；
+// client.ts 反向 import 本插件会形成循环依赖，故经 runtime 中转
+setI18nRuntimeT((key, params) => (params ? i18n.global.t(key, params) : i18n.global.t(key)))
+
 const NAMESPACES =
   'common,menu,auth,login,workflow,monitor,dashboard,apply,validation,admin,studio,org,designer,flowRole,flowDesign,wfSettings,settings,client,leave_calendar,print,profile,finance'
 
 /** 命名空间列表变更时递增，使浏览器旧 sessionStorage 缓存失效 */
-const I18N_BUNDLE_CACHE_ID = 'v32-i18n-at-escape'
+const I18N_BUNDLE_CACHE_ID = 'v33-i18n-extract'
 
 /** 远端若仍存含 ${ 的旧公式文案，会触发 vue-i18n 编译错误导致属性面板空白 */
 const I18N_UNSAFE_VALUE = /\$\{|\{\{/

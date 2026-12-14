@@ -34,19 +34,30 @@
   /* —— 文本 —— */
   --text: #17191b;
   --text-secondary: #5b6066;
-  --text-tertiary: #7a7f85;
+  /* 加深至对白色背景 4.78:1，满足 WCAG AA（承载时间戳/placeholder 等扫读元信息） */
+  --text-tertiary: #6e737a;
   --text-disabled: #a6a9ad;
   --text-inverse: #ffffff;
 
   /* —— 语义色 —— */
   --success: #0f7b55;
   --success-soft: #e7f6ef;
-  --warning: #a8670f;
+  /* 加深至对 --warning-soft 底色 5.40:1，满足 WCAG AA（小字号文本也达标） */
+  --warning: #8f5709;
   --warning-soft: #fdf3e2;
   --danger: #c23b2f;
   --danger-soft: #fdeeec;
   --info: #1f6fd0;
   --info-soft: #eaf2fd;
+
+  /* —— 流程设计器节点类型色（节点卡头部 / 添加菜单图标共用）——
+     实色块 + 白字，明暗主题下均可读，故暗色档不再单独覆盖 */
+  --wf-node-start: #165dff;
+  --wf-node-approver: #ff7d00;
+  --wf-node-handler: #0fc6c2;
+  --wf-node-cc: #00b42a;
+  --wf-node-condition: #86909c;
+  --wf-node-end: #4e5969;
 
   /* —— 企业审批密度 —— */
   /* 数值令牌是唯一真相源，下面的语义别名只是历史调用点的兼容层 */

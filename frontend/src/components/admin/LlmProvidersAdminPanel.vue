@@ -369,11 +369,11 @@ onMounted(load)
 }
 
 .text-green-600 {
-  color: #00b42a;
+  color: var(--success);
 }
 
 .text-red-600 {
-  color: #f53f3f;
+  color: var(--danger);
 }
 
 .text-xs {

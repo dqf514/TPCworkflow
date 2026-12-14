@@ -13,6 +13,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = withDefaults(
   defineProps<{
@@ -28,6 +29,8 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
+
 const display = computed(() => {
   const n = props.count || 0
   if (n <= 0) return ''
@@ -36,7 +39,7 @@ const display = computed(() => {
 
 const ariaLabel = computed(() => {
   if (props.ariaLabel) return props.ariaLabel
-  return `${display.value} 条待办`
+  return t('workflow.nav_todo_aria', { n: display.value })
 })
 </script>
 
@@ -49,7 +52,7 @@ const ariaLabel = computed(() => {
   height: 16px;
   padding: 0 var(--app-space-4);
   border-radius: var(--radius-pill);
-  background: #f53f3f;
+  background: var(--danger);
   color: #fff;
   font-size: var(--app-font-2xs);
   font-weight: 700;

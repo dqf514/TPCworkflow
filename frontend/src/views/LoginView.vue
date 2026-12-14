@@ -2,7 +2,6 @@
   <a-config-provider :locale="arcoLocale">
     <div class="login-page">
       <aside class="login-visual" aria-hidden="true">
-        <div class="login-visual-grid" />
         <div class="login-visual-glow" />
         <div class="login-visual-inner">
           <div class="visual-brand">
@@ -181,7 +180,15 @@
             </a-button>
           </template>
 
-          <p v-if="error" class="login-error" role="alert">{{ error }}</p>
+          <p
+            v-if="error"
+            ref="loginErrorRef"
+            class="login-error"
+            role="alert"
+            tabindex="-1"
+          >
+            {{ error }}
+          </p>
         </div>
       </section>
     </div>
@@ -223,6 +230,18 @@ const captchaCode = ref('')
 const captchaId = ref('')
 const pwdCaptchaRef = ref<InstanceType<typeof LoginCaptcha> | null>(null)
 const emailCaptchaRef = ref<InstanceType<typeof LoginCaptcha> | null>(null)
+const loginErrorRef = ref<HTMLParagraphElement | null>(null)
+
+/* 错误出现时滚动到视野并转移焦点：小屏键盘弹出时错误框可能在视野外，
+   焦点管理保证读屏与键盘用户都能感知到错误 */
+watch(error, async (val) => {
+  if (!val) return
+  await nextTick()
+  const el = loginErrorRef.value
+  if (!el) return
+  el.scrollIntoView({ block: 'nearest' })
+  el.focus()
+})
 
 function activeCaptchaRef() {
   return mode.value === 'password' ? pwdCaptchaRef.value : emailCaptchaRef.value
@@ -308,6 +327,9 @@ async function loginEmail() {
         Message.warning(res.data.message || t('auth.set_password_hint'))
       }
       router.push((route.query.redirect as string) || '/')
+    } else {
+      // ok:false 不能静默吞掉：给出明确错误提示（复用已有 key，避免新增词条）
+      Message.error(res.data.message || t('auth.email_login_failed'))
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : t('auth.email_login_failed')
@@ -363,18 +385,11 @@ onMounted(async () => {
   width: 46%;
   max-width: 660px;
   overflow: hidden;
-  background: #131418;
+  /* 底色 + 极淡的径向辉光（与右上角 .login-visual-glow 呼应，替代原发丝网格装饰） */
+  background:
+    radial-gradient(ellipse 90% 70% at 12% 100%, rgba(80, 52, 255, 0.14) 0%, transparent 62%),
+    #131418;
   color: #fff;
-}
-
-.login-visual-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 52px 52px;
-  mask-image: radial-gradient(ellipse at 30% 15%, #000 10%, transparent 72%);
 }
 
 .login-visual-glow {
@@ -675,7 +690,8 @@ onMounted(async () => {
 .login-error {
   margin: 1rem 0 0;
   padding: 0.65rem 0.85rem;
-  border: 1px solid #f4d3cd;
+  /* 边框用 --danger 混合透明色，明暗主题自动适配，不再硬编码浅色专用色 */
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
   border-radius: var(--radius-md);
   background: var(--danger-soft);
   color: var(--danger);

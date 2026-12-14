@@ -411,7 +411,7 @@ function onAdminItemClick(key: string) {
   width: 8px;
   height: 8px;
   border-radius: var(--radius-pill);
-  background: #f53f3f;
+  background: var(--danger);
   box-shadow: 0 0 0 1.5px var(--surface);
   pointer-events: none;
 }

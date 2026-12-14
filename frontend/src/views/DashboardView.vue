@@ -72,9 +72,10 @@
             </button>
           </li>
         </ul>
-        <p v-else-if="todoFailed" class="dash-error" role="alert">
-          {{ t('workflow.todo_load_failed') }}
-        </p>
+        <div v-else-if="todoFailed" class="dash-error" role="alert">
+          <span>{{ t('workflow.todo_load_failed') }}</span>
+          <a-button size="small" @click="loadDashboard">{{ t('common.retry') }}</a-button>
+        </div>
         <a-empty v-else class="dash-empty" :description="t('workflow.no_todos')" />
 
         <footer v-if="todoRows.length" class="dash-panel-foot">
@@ -116,9 +117,10 @@
               <icon-right class="dash-quick-arrow" />
             </button>
           </div>
-          <p v-else-if="catalogFailed" class="dash-error" role="alert">
-            申请入口加载失败，请稍后重试
-          </p>
+          <div v-else-if="catalogFailed" class="dash-error" role="alert">
+            <span>{{ t('dashboard.catalog_load_failed') }}</span>
+            <a-button size="small" @click="loadDashboard">{{ t('common.retry') }}</a-button>
+          </div>
           <p v-else-if="!loading" class="dash-quick-empty">{{ t('apply.catalog_empty') }}</p>
         </section>
 
@@ -167,9 +169,10 @@
           </button>
         </li>
       </ul>
-      <p v-else-if="mineFailed" class="dash-error" role="alert">
-        {{ t('workflow.mine_load_failed') }}
-      </p>
+      <div v-else-if="mineFailed" class="dash-error" role="alert">
+        <span>{{ t('workflow.mine_load_failed') }}</span>
+        <a-button size="small" @click="loadDashboard">{{ t('common.retry') }}</a-button>
+      </div>
       <a-empty v-else class="dash-empty" :description="t('workflow.no_instances')" />
     </section>
   </PageChrome>
@@ -253,15 +256,17 @@ const metrics = computed(() => [
     value: mineRows.value.length,
     tone: 'neutral',
     icon: IconFile,
-    to: { name: 'my-instances' },
+    // query.tab 供 MyInstancesView 初始化选中页签（待该视图支持后生效）
+    to: { name: 'my-instances', query: { tab: 'mine' } },
   },
   {
     key: 'participated',
-    label: t('workflow.tab_participated'),
+    // 值是「待我参与」的单据数，与「与我相关的审批」页签名含义不符，直接按值展示为参与待办
+    label: t('dashboard.metric_participated_pending'),
     value: badges.participatedPendingCount,
     tone: 'neutral',
     icon: IconUserGroup,
-    to: { name: 'my-instances' },
+    to: { name: 'my-instances', query: { tab: 'participated' } },
   },
   {
     key: 'unread',
@@ -269,7 +274,8 @@ const metrics = computed(() => [
     value: badges.mineUnreadCount,
     tone: badges.mineUnreadCount > 0 ? 'warning' : 'neutral',
     icon: IconNotification,
-    to: { name: 'my-instances' },
+    // 未读更新出现在「我提交的」列表中
+    to: { name: 'my-instances', query: { tab: 'mine' } },
   },
 ])
 
@@ -632,8 +638,12 @@ onMounted(loadDashboard)
   padding: var(--app-space-24) 0;
 }
 
-/* 接口失败时的错误态（与空态区分开） */
+/* 接口失败时的错误态（与空态区分开）：附重试入口，无需刷新整页 */
 .dash-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--app-space-10);
   margin: 0;
   padding: var(--app-space-20) var(--app-space-16);
   color: var(--danger);

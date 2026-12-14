@@ -55,7 +55,14 @@
       </div>
 
       <div v-show="activeTab === 'todo'" class="tasks-panel app-card" :class="{ 'tasks-panel--flush': isDesktop }">
+          <!-- 加载失败时展示内联错误块 + 刷新按钮：比 toast 更持久，且可直接重试，避免空列表被误认为「没有待办」 -->
+          <div v-if="todoFailed && !loadingTodo" class="tasks-list-error" role="alert">
+            <icon-exclamation-circle-fill class="tasks-list-error-icon" aria-hidden="true" />
+            <p class="tasks-list-error-text">{{ todoErrorText }}</p>
+            <a-button size="small" @click="loadTodo">{{ t('workflow.tasks_refresh') }}</a-button>
+          </div>
           <WorkflowInstanceList
+            v-else
             :rows="displayTodoRows"
             :loading="loadingTodo"
             row-key="task_id"
@@ -108,7 +115,14 @@
       </div>
 
       <div v-show="activeTab === 'done'" class="tasks-panel app-card" :class="{ 'tasks-panel--flush': isDesktop }">
+          <!-- 同待办：加载失败时内联错误块取代转瞬即逝的 toast -->
+          <div v-if="doneFailed && !loadingDone" class="tasks-list-error" role="alert">
+            <icon-exclamation-circle-fill class="tasks-list-error-icon" aria-hidden="true" />
+            <p class="tasks-list-error-text">{{ doneErrorText }}</p>
+            <a-button size="small" @click="loadDone">{{ t('workflow.tasks_refresh') }}</a-button>
+          </div>
           <WorkflowInstanceList
+            v-else
             :rows="displayDoneRows"
             :loading="loadingDone"
             row-key="task_id"
@@ -179,6 +193,13 @@
       <p class="tasks-batch-hint">
         {{ t('workflow.batch_approve_hint', { count: selectedQuickApproveCount }) }}
       </p>
+      <!-- 列出将同意的单据（单号 + 流程名），让用户确认批的是哪些单；限高可滚动 -->
+      <ul v-if="batchApproveRows.length" class="tasks-batch-list">
+        <li v-for="row in batchApproveRows" :key="row.task_id" class="tasks-batch-list-item">
+          <span class="tasks-batch-list-no">{{ row.display_no || `#${row.id}` }}</span>
+          <span class="tasks-batch-list-flow">{{ row.definition_name || '—' }}</span>
+        </li>
+      </ul>
       <a-textarea
         v-model="batchComment"
         :auto-size="{ minRows: 2 }"
@@ -191,6 +212,7 @@
 <script setup lang="ts">
 import { computed, onActivated, onMounted, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
+import { IconExclamationCircleFill } from '@arco-design/web-vue/es/icon'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { api, type ApiResponse } from '@/api/client'
@@ -228,6 +250,11 @@ const doneRows = ref<WorkflowTaskListRow[]>([])
 const loadingTodo = ref(false)
 const loadingDone = ref(false)
 const doneLoaded = ref(false)
+// 列表加载失败状态：内联错误块比 toast 更持久，且提供重试入口
+const todoFailed = ref(false)
+const todoErrorText = ref('')
+const doneFailed = ref(false)
+const doneErrorText = ref('')
 
 const todoTotal = ref(0)
 const doneTotal = ref(0)
@@ -302,9 +329,12 @@ const displayDoneRows = computed(() => {
   return doneRows.value
 })
 
-const selectedQuickApproveCount = computed(() => {
+const selectedQuickApproveCount = computed(() => batchApproveRows.value.length)
+
+/** 批量同意弹窗中将被同意的任务清单（含单号，供用户确认批的是哪些单） */
+const batchApproveRows = computed(() => {
   const keys = new Set(selectedTodoKeys.value.map(String))
-  return todoRows.value.filter((r) => keys.has(String(r.task_id)) && r.can_quick_approve).length
+  return todoRows.value.filter((r) => keys.has(String(r.task_id)) && r.can_quick_approve)
 })
 
 const todoRowSelection = computed(() => ({
@@ -350,6 +380,7 @@ function listParams(sort: ReturnType<typeof useInstanceListSort>) {
 
 async function loadTodo() {
   loadingTodo.value = true
+  todoFailed.value = false
   try {
     const res = await api.get<ApiResponse<TaskListPageResult>>('/workflow/tasks/todo', {
       params: listParams(todoSort),
@@ -363,11 +394,16 @@ async function loadTodo() {
       todoPage.value = res.data.data.page
       const valid = new Set(todoRows.value.map((r) => r.task_id))
       selectedTodoKeys.value = selectedTodoKeys.value.filter((k) => valid.has(Number(k)))
+    } else {
+      // 200 + ok:false 同样按失败处理，否则空列表会被误认为「没有待办」
+      todoFailed.value = true
+      todoErrorText.value = res.data.message || t('common.todo_list_load_failed')
     }
     void badges.refresh()
   } catch (e) {
-    // 加载失败必须提示，否则空列表会被误认为「没有待办」
-    Message.error(e instanceof Error ? e.message : t('common.todo_list_load_failed'))
+    // 失败时渲染内联错误块 + 刷新按钮，替代转瞬即逝的 toast，可直接重试
+    todoFailed.value = true
+    todoErrorText.value = (e instanceof Error && e.message) || t('common.todo_list_load_failed')
   } finally {
     loadingTodo.value = false
   }
@@ -375,6 +411,7 @@ async function loadTodo() {
 
 async function loadDone() {
   loadingDone.value = true
+  doneFailed.value = false
   try {
     const res = await api.get<ApiResponse<TaskListPageResult>>('/workflow/tasks/done', {
       params: {
@@ -390,10 +427,15 @@ async function loadDone() {
       doneTotal.value = res.data.data.total
       donePage.value = res.data.data.page
       doneLoaded.value = true
+    } else {
+      // 200 + ok:false 同样按失败处理，否则空列表会被误认为「没有已办」
+      doneFailed.value = true
+      doneErrorText.value = res.data.message || t('common.done_list_load_failed')
     }
   } catch (e) {
-    // 加载失败必须提示，否则空列表会被误认为「没有已办」
-    Message.error(e instanceof Error ? e.message : t('common.done_list_load_failed'))
+    // 失败时渲染内联错误块 + 刷新按钮，替代转瞬即逝的 toast，可直接重试
+    doneFailed.value = true
+    doneErrorText.value = (e instanceof Error && e.message) || t('common.done_list_load_failed')
   } finally {
     loadingDone.value = false
   }
@@ -517,6 +559,12 @@ function openBatchApprove() {
   batchModalOpen.value = true
 }
 
+/** 任务展示名：优先单据号；当前页数据映射不到时才退回 #task_id */
+function taskNoLabel(taskId: number | string): string {
+  const row = todoRows.value.find((r) => String(r.task_id) === String(taskId))
+  return row?.display_no || `#${taskId}`
+}
+
 async function confirmBatchApprove() {
   const keys = new Set(selectedTodoKeys.value.map(String))
   const ids = todoRows.value
@@ -537,8 +585,9 @@ async function confirmBatchApprove() {
       const data = res.data.data
       Message.success(res.data.message || t('common.success'))
       if (data.failed?.length) {
+        // 失败信息优先展示单据号，用户才能对应到具体单据
         Message.warning(
-          data.failed.map((f) => `#${f.task_id}: ${f.reason}`).join('；'),
+          data.failed.map((f) => `${taskNoLabel(f.task_id)}: ${f.reason}`).join('；'),
         )
       }
       selectedTodoKeys.value = []
@@ -690,5 +739,61 @@ watch(activeTab, (tab) => {
   margin: 0 0 var(--app-space-12);
   font-size: var(--app-font-sm);
   color: var(--text-secondary);
+}
+
+/* 列表加载失败的内联错误块（比 toast 更持久，带重试入口） */
+.tasks-list-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--app-space-10);
+  padding: var(--app-space-24) var(--app-space-16);
+  text-align: center;
+}
+
+.tasks-list-error-icon {
+  font-size: var(--app-font-xl);
+  color: var(--danger);
+}
+
+.tasks-list-error-text {
+  margin: 0;
+  font-size: var(--app-font-sm);
+  color: var(--text-secondary);
+}
+
+/* 批量同意确认清单：限高可滚动，避免长列表撑爆弹窗 */
+.tasks-batch-list {
+  max-height: 200px;
+  overflow-y: auto;
+  margin: 0 0 var(--app-space-12);
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+}
+
+.tasks-batch-list-item {
+  display: flex;
+  gap: var(--app-space-8);
+  padding: var(--app-space-6) var(--app-space-10);
+  font-size: var(--app-font-sm);
+}
+
+.tasks-batch-list-item + .tasks-batch-list-item {
+  border-top: 1px solid var(--divider);
+}
+
+.tasks-batch-list-no {
+  flex-shrink: 0;
+  font-family: ui-monospace, 'Consolas', monospace;
+  color: var(--text-secondary);
+}
+
+.tasks-batch-list-flow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
 }
 </style>

@@ -14,7 +14,8 @@
         class="task-page-header-ctx"
       />
       <div class="task-page-header-side">
-        <span class="task-node-chip">任务 #{{ task.id }} · {{ taskNodeLabel }}</span>
+        <!-- 展示用户可识别的单据号 + 节点名，不再暴露内部自增任务 ID -->
+        <span v-if="taskChipLabel" class="task-node-chip">{{ taskChipLabel }}</span>
         <a-button
           v-if="formSchema"
           size="small"
@@ -53,15 +54,34 @@
 
         <a-card v-if="canActOnTask" :title="t('workflow.comment')" class="rounded-xl mb-4">
           <p class="text-xs text-gray-500 mb-2">{{ t('workflow.comment_quick_hint') }}</p>
-          <div class="flex flex-wrap gap-2 mb-3">
-            <a-tag
-              v-for="phrase in quickComments"
-              :key="phrase"
-              class="cursor-pointer select-none"
-              @click="applyQuickComment(phrase)"
-            >
-              {{ phrase }}
-            </a-tag>
+          <!-- 快捷意见按意图分组：同意类与驳回类分开，降低「点了驳回类短语以为会直接驳回」的误解 -->
+          <div class="mb-3">
+            <div class="quick-comment-group">
+              <div class="quick-comment-group-title">{{ t('workflow.approve') }}</div>
+              <div class="flex flex-wrap gap-2">
+                <a-tag
+                  v-for="phrase in agreeQuickComments"
+                  :key="phrase"
+                  class="cursor-pointer select-none"
+                  @click="applyQuickComment(phrase)"
+                >
+                  {{ phrase }}
+                </a-tag>
+              </div>
+            </div>
+            <div class="quick-comment-group">
+              <div class="quick-comment-group-title">{{ t('workflow.reject') }}</div>
+              <div class="flex flex-wrap gap-2">
+                <a-tag
+                  v-for="phrase in rejectQuickComments"
+                  :key="phrase"
+                  class="cursor-pointer select-none"
+                  @click="applyRejectQuickComment(phrase)"
+                >
+                  {{ phrase }}
+                </a-tag>
+              </div>
+            </div>
           </div>
           <a-textarea v-model="comment" :auto-size="{ minRows: 3 }" :placeholder="t('workflow.comment_ph')" />
           <div v-if="task.settings?.require_handwritten_sign" class="mt-4">
@@ -80,9 +100,12 @@
           :ok-loading="transferring"
           @ok="doTransfer"
         >
+          <!-- 用途说明：转交后当前审批人不再处理该任务（与后端 transfer 语义一致） -->
+          <p class="text-sm text-gray-500 mb-3">{{ t('workflow.transfer_hint') }}</p>
           <a-select
             v-model="transferUserId"
             :options="userOpts"
+            allow-search
             :placeholder="t('workflow.select_user_ph')"
             :aria-label="t('workflow.transfer_user_aria')"
           />
@@ -147,7 +170,7 @@
           'task-footer-actions--above-tab': hasMobileTabBar,
         }"
       >
-        <div class="task-footer-actions-inner">
+        <div ref="footerActionsRef" class="task-footer-actions-inner">
           <template v-if="canActOnTask">
             <a-button
               type="primary"
@@ -160,7 +183,8 @@
             <a-button
               v-if="!isHandlerNode"
               status="danger"
-              class="task-action-btn"
+              class="task-action-btn task-action-btn--reject"
+              :class="{ 'task-action-btn--reject-hint': rejectBtnHint }"
               :loading="acting"
               @click="onActionClick('reject')"
             >
@@ -198,7 +222,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Message } from '@arco-design/web-vue'
@@ -288,19 +312,14 @@ watch(
   },
   { immediate: true },
 )
-onBeforeUnmount(() => setPageHeaderTitle(''))
+onBeforeUnmount(() => {
+  setPageHeaderTitle('')
+  if (rejectHintTimer) clearTimeout(rejectHintTimer)
+})
 const timeline = ref<TimelineItem[]>([])
 const loading = ref(true)
 const acting = ref(false)
-const QUICK_COMMENT_KEYS = [
-  'workflow.quick_comment_agree',
-  'workflow.quick_comment_ok_read',
-  'workflow.quick_comment_agree_draft',
-  'workflow.quick_comment_verify',
-  'workflow.quick_comment_reject',
-  'workflow.quick_comment_supplement',
-] as const
-
+// 快捷意见按意图分为同意类 / 驳回类两组（词条集合见下方两个常量）
 const AGREE_QUICK_COMMENT_KEYS = [
   'workflow.quick_comment_agree',
   'workflow.quick_comment_ok_read',
@@ -316,7 +335,8 @@ const REJECT_QUICK_COMMENT_KEYS = [
 type TaskAction = 'approve' | 'reject'
 
 const comment = ref('')
-const quickComments = computed(() => QUICK_COMMENT_KEYS.map((k) => t(k)))
+const agreeQuickComments = computed(() => AGREE_QUICK_COMMENT_KEYS.map((k) => t(k)))
+const rejectQuickComments = computed(() => REJECT_QUICK_COMMENT_KEYS.map((k) => t(k)))
 
 const showCommentModal = ref(false)
 const pendingAction = ref<TaskAction | null>(null)
@@ -340,6 +360,25 @@ const modalQuickComments = computed(() => {
 
 function applyQuickComment(phrase: string) {
   comment.value = phrase
+}
+
+const footerActionsRef = ref<HTMLElement | null>(null)
+const rejectBtnHint = ref(false)
+let rejectHintTimer: ReturnType<typeof setTimeout> | undefined
+
+/** 驳回类快捷意见：填入文本后聚焦并短暂高亮「驳回」按钮，给出下一步操作的视觉暗示 */
+function applyRejectQuickComment(phrase: string) {
+  comment.value = phrase
+  void nextTick(() => {
+    footerActionsRef.value
+      ?.querySelector<HTMLButtonElement>('.task-action-btn--reject')
+      ?.focus()
+    rejectBtnHint.value = true
+    if (rejectHintTimer) clearTimeout(rejectHintTimer)
+    rejectHintTimer = setTimeout(() => {
+      rejectBtnHint.value = false
+    }, 1600)
+  })
 }
 
 function hasCommentText() {
@@ -420,6 +459,13 @@ const canActOnTask = computed(() => task.value?.status === 'pending')
 const isHandlerNode = computed(() => task.value?.node_type === 'handler')
 
 const taskNodeLabel = computed(() => task.value?.node_name || task.value?.node_id || '')
+
+/** 头部 chip：优先展示用户可识别的单据号，不暴露内部自增任务 ID */
+const taskChipLabel = computed(() => {
+  const no = task.value?.instance?.display_no
+  const node = taskNodeLabel.value
+  return [no, node].filter(Boolean).join(' · ')
+})
 
 const formSchema = computed(() => task.value?.form_schema || null)
 const fieldPermissions = computed(() => task.value?.node_config?.field_permissions)
@@ -616,8 +662,16 @@ async function complete(action: string, extraMeta?: Record<string, unknown>) {
     if ((hasEditableFields.value || hasNodeFieldRules.value) && action === 'approve') {
       body.form = { ...editableFormPayload.value }
     }
-    await api.post(`/workflow/tasks/${task.value.id}/complete`, body)
-    Message.success(t('common.success'))
+    const res = await api.post<ApiResponse<unknown>>(
+      `/workflow/tasks/${task.value.id}/complete`,
+      body,
+    )
+    // 接口存在 200 + ok:false 的路径，必须检查信封，否则是假成功
+    if (!res.data.ok) {
+      Message.error(res.data.message || t('common.operation_failed'))
+      return
+    }
+    Message.success(res.data.message || t('common.success'))
     afterTaskHandled()
   } catch (e) {
     Message.error(e instanceof Error ? e.message : t('common.failed'))
@@ -634,15 +688,23 @@ async function submitAddSign() {
   if (addSignMode.value === 'before') {
     acting.value = true
     try {
-      await api.post(`/workflow/tasks/${task.value.id}/complete`, {
-        action: 'add_sign',
-        comment: comment.value,
-        action_meta: {
-          mode: 'before',
-          target_user_ids: addSignUserIds.value,
+      const res = await api.post<ApiResponse<unknown>>(
+        `/workflow/tasks/${task.value.id}/complete`,
+        {
+          action: 'add_sign',
+          comment: comment.value,
+          action_meta: {
+            mode: 'before',
+            target_user_ids: addSignUserIds.value,
+          },
         },
-      })
-      Message.success(t('common.success'))
+      )
+      // 接口存在 200 + ok:false 的路径，必须检查信封，否则是假成功
+      if (!res.data.ok) {
+        Message.error(res.data.message || t('common.operation_failed'))
+        return
+      }
+      Message.success(res.data.message || t('common.success'))
       showAddSignModal.value = false
       afterTaskHandled()
     } catch (e) {
@@ -667,11 +729,19 @@ async function doTransfer() {
   }
   transferring.value = true
   try {
-    await api.post(`/workflow/tasks/${task.value.id}/complete`, {
-      action: 'transfer',
-      action_meta: { target_user_id: transferUserId.value },
-    })
-    Message.success(t('common.success'))
+    const res = await api.post<ApiResponse<unknown>>(
+      `/workflow/tasks/${task.value.id}/complete`,
+      {
+        action: 'transfer',
+        action_meta: { target_user_id: transferUserId.value },
+      },
+    )
+    // 接口存在 200 + ok:false 的路径，必须检查信封，否则是假成功
+    if (!res.data.ok) {
+      Message.error(res.data.message || t('common.operation_failed'))
+      return
+    }
+    Message.success(res.data.message || t('common.success'))
     showTransfer.value = false
     afterTaskHandled()
   } catch (e) {
@@ -726,6 +796,36 @@ onMounted(async () => {
   color: var(--text-secondary);
   font-size: var(--app-font-xs);
   white-space: nowrap;
+}
+
+/* 快捷意见按意图分组：同意类 / 驳回类各带小标题，降低误点风险 */
+.quick-comment-group + .quick-comment-group {
+  margin-top: var(--app-space-10);
+}
+
+.quick-comment-group-title {
+  margin-bottom: var(--app-space-6);
+  font-size: var(--app-font-xs);
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+/* 点击驳回类快捷意见后，短暂高亮「驳回」按钮给出下一步视觉暗示 */
+.task-action-btn--reject-hint {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
+  animation: task-reject-hint 1.6s ease-out forwards;
+}
+
+@keyframes task-reject-hint {
+  0%,
+  55% {
+    outline-color: var(--danger);
+  }
+
+  100% {
+    outline-color: transparent;
+  }
 }
 
 .task-detail-page :deep(.arco-card) {

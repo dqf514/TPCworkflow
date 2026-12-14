@@ -125,10 +125,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, onMounted, ref } from 'vue'
+import { computed, onActivated, onMounted, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, type ApiResponse } from '@/api/client'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useInstanceListSort } from '@/composables/useInstanceListSort'
@@ -143,6 +143,7 @@ import type { WorkflowInstanceListRow } from '@/types/workflowInstanceList'
 type InstanceRow = WorkflowInstanceListRow
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const { isDesktop } = useBreakpoint()
 const badges = useWorkflowBadgesStore()
@@ -221,7 +222,7 @@ async function loadParticipated() {
       Message.error(res.data.message || t('common.load_failed'))
     }
   } catch (e) {
-    Message.error(e instanceof Error ? e.message : '加载失败')
+    Message.error(e instanceof Error ? e.message : t('common.load_failed'))
   } finally {
     loadingParticipated.value = false
   }
@@ -257,7 +258,7 @@ async function withdraw(record: InstanceRow) {
       Message.error(res.data.message || t('common.withdraw_failed'))
     }
   } catch (e) {
-    Message.error(e instanceof Error ? e.message : '撤回失败')
+    Message.error(e instanceof Error ? e.message : t('common.withdraw_failed'))
   }
 }
 
@@ -274,8 +275,23 @@ function resubmit(record: InstanceRow) {
 
 onMounted(() => {
   loadMine()
+  syncTabFromQuery()
   void badges.refresh()
 })
+
+/**
+ * 支持从仪表盘指标卡等入口带 ?tab=participated 直达「与我相关的审批」页签；
+ * 组件被 keep-alive 缓存时再次带参进入也要生效，故同时 watch 路由查询。
+ */
+function syncTabFromQuery() {
+  if (route.name !== 'my-instances') return
+  if (route.query.tab === 'participated' && activeTab.value !== 'participated') {
+    activeTab.value = 'participated'
+    if (!participatedLoaded.value) void loadParticipated()
+  }
+}
+
+watch(() => route.query.tab, syncTabFromQuery)
 
 onActivated(() => {
   if (activeTab.value === 'mine') void loadMine()

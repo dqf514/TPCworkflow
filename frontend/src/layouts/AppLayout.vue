@@ -7,7 +7,7 @@
             v-if="isMobile"
             type="button"
             class="app-icon-btn"
-            aria-label="打开导航"
+            :aria-label="t('menu.nav_open_aria')"
             @click="drawerVisible = true"
           >
             <icon-menu />
@@ -16,8 +16,8 @@
             v-else-if="isDesktop"
             type="button"
             class="app-icon-btn app-sider-toggle"
-            :aria-label="sidebarCollapsed ? '展开导航' : '收起导航'"
-            :title="sidebarCollapsed ? '展开导航' : '收起导航'"
+            :aria-label="sidebarCollapsed ? t('menu.nav_expand_aria') : t('menu.nav_collapse_aria')"
+            :title="sidebarCollapsed ? t('menu.nav_expand_aria') : t('menu.nav_collapse_aria')"
             @click="toggleSidebar"
           >
             <icon-right v-if="sidebarCollapsed" />
@@ -57,11 +57,11 @@
             :options="localeOptions"
             size="small"
             class="app-locale-select"
-            aria-label="界面语言"
+            :aria-label="t('common.interface_language')"
             @change="onLocaleChange"
           />
           <a-dropdown v-if="auth.user" trigger="click">
-            <button type="button" class="app-user-chip" aria-label="用户菜单">
+            <button type="button" class="app-user-chip" :aria-label="t('auth.user_menu_aria')">
               <a-avatar :size="30" :image-url="auth.user.avatar_url || undefined">
                 {{ auth.user.display_name?.[0] || 'U' }}
               </a-avatar>
@@ -100,8 +100,8 @@
             type="warning"
             closable
             class="app-password-alert"
-            title="您尚未设置登录密码"
-            description="请点击右上角头像 →「密码设置」，设置后可使用账号密码登录。"
+            :title="t('auth.no_password_title')"
+            :description="t('auth.no_password_desc')"
           />
           <div class="app-content-inner">
             <router-view v-slot="{ Component, route: currentRoute }">
@@ -268,7 +268,7 @@ const clientDownloadExe = ref<ClientPkgInfo>(emptyPkg())
 
 function formatPkgSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return ''
-  return `约 ${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  return t('client.size_approx', { size: (bytes / (1024 * 1024)).toFixed(1) })
 }
 
 const arcoLocale = computed(() => arcoLocaleMap[locale.value] || arcoLocaleMap['zh-CN'])

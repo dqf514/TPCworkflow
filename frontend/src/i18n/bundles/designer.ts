@@ -140,6 +140,9 @@ export const designerZh: Record<string, string> = {
 }
 
 export const designerEn: Record<string, string> = {
+  'designer.delete_field_confirm': 'Delete field "{name}"? This cannot be undone.',
+  'designer.delete_section_confirm': 'Delete section "{name}"? Fields in this section will be removed as well.',
+  'designer.delete_column_confirm': 'Delete column "{name}"? This cannot be undone.',
   'designer.field.smart_receipt': 'Smart receipt',
   'designer.smart_receipt_props': 'Recognition settings',
   'designer.smart_receipt_hint': 'Upload images or PDFs to extract amounts and categories from receipts and invoices',

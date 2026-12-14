@@ -180,13 +180,13 @@ function showConnectorAfter(seg: FlowSegment, idx: number) {
 .break-vert {
   width: 2px;
   height: 14px;
-  background: #c9cdd4;
+  background: var(--border-strong);
 }
 
 .break-hor {
   width: 48px;
   height: 2px;
-  background: #c9cdd4;
+  background: var(--border-strong);
 }
 
 @media (max-width: 767px) {
